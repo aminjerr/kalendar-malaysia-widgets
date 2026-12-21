@@ -30,8 +30,20 @@ if (existsSync('android')) {
   if (existsSync(javaMain)) rmSync(javaMain);
   console.log('MainActivity.kt installed');
 
-  // Manifest: widget receivers inside <application>.
+  // Manifest: widget & notification receivers inside <application>.
   const manifest = 'android/app/src/main/AndroidManifest.xml';
+  const permissions = [
+    '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+    '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
+    '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
+    '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+  ];
+  for (const perm of permissions) {
+    const nameMatch = perm.match(/android:name="([^"]+)"/)[1];
+    patchOnce(manifest, nameMatch,
+      s => s.replace('<application', `    ${perm}\n    <application`),
+      `AndroidManifest permission ${nameMatch}`);
+  }
   const receivers = read('native/android/AndroidManifest.snippet.xml')
     .replace(/<!--[\s\S]*?-->/g, '').trim();
   patchOnce(manifest, 'DailyWidgetReceiver',
@@ -47,6 +59,19 @@ if (existsSync('android')) {
             </intent-filter>
         </activity>`),
     'AndroidManifest kalendar:// deep link');
+
+  // Launcher icon fallback from Calendar branding if present in pwa-source/.
+  const iconSrc = existsSync('pwa-source/icon-512.png') ? 'pwa-source/icon-512.png'
+    : (existsSync('www/icon-512.png') ? 'www/icon-512.png' : null);
+  if (iconSrc) {
+    for (const density of ['mipmap-mdpi','mipmap-hdpi','mipmap-xhdpi','mipmap-xxhdpi','mipmap-xxxhdpi']) {
+      const dir = join('android/app/src/main/res', density);
+      mkdirSync(dir, { recursive: true });
+      cpSync(iconSrc, join(dir, 'ic_launcher.png'));
+      cpSync(iconSrc, join(dir, 'ic_launcher_round.png'));
+    }
+    console.log(`Copied app icon from ${iconSrc} to mipmap-*`);
+  }
 
   // minSdk 26 for java.time.
   const vars = 'android/variables.gradle';
@@ -66,9 +91,14 @@ if (existsSync('android')) {
       "$1\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'"),
       'root build.gradle Kotlin plugin classpath');
   }
-  // app/build.gradle: Kotlin Android + Compose compiler (Glance) + deps.
+  // app/build.gradle: Kotlin Android + Compose compiler (Glance) + deps + version management.
   const gradle = 'android/app/build.gradle';
+  const pkg = JSON.parse(read('package.json'));
+  const verName = process.env.APP_VERSION_NAME || pkg.version || '1.2.1';
+  const verCode = process.env.APP_VERSION_CODE || String(Math.max(1, parseInt(verName.split('.')[0], 10) * 10000 + parseInt(verName.split('.')[1] || '0', 10) * 100 + parseInt(verName.split('.')[2] || '0', 10)));
   patchOnce(gradle, 'kalendar-widgets-gradle', s => {
+    s = s.replace(/versionName\s+"[^"]*"/, `versionName "${verName}"`);
+    s = s.replace(/versionCode\s+\d+/, `versionCode ${verCode}`);
     if (!s.includes('kotlin-android')) {
       s = s.replace("apply plugin: 'com.android.application'",
         "apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'");
@@ -89,7 +119,7 @@ dependencies {
 }
 `;
     return s;
-  }, 'app/build.gradle Kotlin/Compose/Glance');
+  }, `app/build.gradle Kotlin/Compose/Glance (${verName} / ${verCode})`);
 } else {
   console.log('android/ not found. Run: npx cap add android');
 }

@@ -151,7 +151,14 @@
       upcomingSchoolBreaks: school,
       personalUpcoming: personalUpcoming.slice(0, 5),
       status: { lastUpdatedAt: generatedAt, prayerUpdatedAt: prayer.updatedAt,
-                prayerSource: prayer.source, prayerZone: S.zone }
+                prayerSource: prayer.source, prayerZone: S.zone },
+      notify: {
+        fajr: !!(S.notify && S.notify.fajr),
+        dhuhr: !!(S.notify && S.notify.dhuhr),
+        asr: !!(S.notify && S.notify.asr),
+        maghrib: !!(S.notify && S.notify.maghrib),
+        isha: !!(S.notify && S.notify.isha)
+      }
     };
   }
 
@@ -196,13 +203,85 @@
   }
 
   if (isNative()) {
+    var plugin = window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
+
+    /* Native Android prayer notification bridge (replaces web Notification API
+       so reminders fire via AlarmManager even when the app is closed). */
+    if (plugin && plugin.requestNotificationPermission && plugin.getNotificationStatus) {
+      window.ensureNotifyPermission = function () {
+        return plugin.requestNotificationPermission()
+          .then(function (r) {
+            if (!r || !r.granted) {
+              if (typeof toast === 'function' && typeof t === 'function') toast(t('notifyDenied'));
+            }
+            if (typeof window.updateNotifyStatus === 'function') window.updateNotifyStatus();
+            return !!(r && r.granted);
+          })
+          .catch(function () { return false; });
+      };
+
+      window.updateNotifyStatus = function () {
+        var el = document.getElementById('notifyStatus');
+        if (!el) return;
+        plugin.getNotificationStatus().then(function (st) {
+          var en = S && S.lang === 'en';
+          if (st && st.granted) {
+            el.className = 'notify-status ok';
+            if (st.exactAlarm === false) {
+              el.textContent = en
+                ? 'Status: native reminders enabled (approximate timing unless exact alarms are allowed in Android settings).'
+                : 'Status: peringatan natif aktif (masa anggaran kecuali penggera tepat dibenarkan dalam tetapan Android).';
+            } else {
+              el.textContent = en
+                ? 'Status: native prayer reminders enabled (works even when the app is closed).'
+                : 'Status: peringatan waktu solat natif aktif (berfungsi walaupun aplikasi ditutup).';
+            }
+          } else {
+            el.className = 'notify-status warn';
+            el.textContent = en
+              ? 'Status: notification permission not granted. Enable a prayer reminder below to allow native notifications.'
+              : 'Status: kebenaran notifikasi belum diberikan. Hidupkan mana-mana peringatan di bawah untuk membenarkan notifikasi natif.';
+          }
+        }).catch(function () {});
+      };
+
+      /* Suppress duplicate web Notification popups when native AlarmManager handles prayer reminders. */
+      window.notify = function () {};
+    }
+
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) sync('resume');
     });
     window.addEventListener('online', function () { sync('online'); });
+
+    /* Restrict external navigation inside WebView to system browser. */
+    document.addEventListener('click', function (ev) {
+      var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+      if (!a) return;
+      var href = a.getAttribute('href') || '';
+      if (/^(https?:|mailto:|tel:)/i.test(href) && plugin && plugin.openExternalUrl) {
+        ev.preventDefault();
+        plugin.openExternalUrl({ url: href }).catch(function () {});
+      }
+    }, true);
+
     var App = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (App) {
       App.addListener('appUrlOpen', function (e) { openView(e.url); });
+      App.addListener('backButton', function (info) {
+        var drawer = document.querySelector('.drawer.open, .modal.open, dialog[open]');
+        if (drawer) {
+          var closeBtn = drawer.querySelector('[data-close], .close-btn, .drawer-close');
+          if (closeBtn) { closeBtn.click(); return; }
+        }
+        if (info && info.canGoBack) {
+          window.history.back();
+        } else if (typeof go === 'function' && document.body.dataset.view && document.body.dataset.view !== 'home') {
+          go('home');
+        } else if (App.exitApp) {
+          App.exitApp();
+        }
+      });
       if (App.getLaunchUrl) {
         App.getLaunchUrl().then(function (r) { if (r && r.url) openView(r.url); })
           .catch(function () {});

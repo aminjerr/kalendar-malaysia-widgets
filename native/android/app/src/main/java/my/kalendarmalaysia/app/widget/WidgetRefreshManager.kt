@@ -111,6 +111,7 @@ class PrayerRefreshWorker(
             }
             WidgetRepository.write(applicationContext, merged.toString())
             WidgetRefreshManager.updateAll(applicationContext)
+            PrayerNotificationScheduler.reschedule(applicationContext)
             Result.success()
         } catch (e: Exception) {
             Result.retry()

@@ -40,6 +40,7 @@ data class SchoolItem(
 data class Snapshot(
     val raw: JSONObject,
     val language: String,
+    val theme: String,
     val stateName: String, val zoneCode: String, val zoneName: String,
     val schoolGroup: String,
     val todayDate: String, val weekdayMs: String, val weekdayEn: String,
@@ -52,12 +53,24 @@ data class Snapshot(
     val monthDays: List<MonthDay>,
     val holidays: List<HolidayItem>,
     val schoolBreaks: List<SchoolItem>,
-    val prayerUpdatedAt: String?, val prayerSource: String
+    val prayerUpdatedAt: String?, val prayerSource: String,
+    val lastUpdatedAt: String?
 ) {
     val en get() = language == "en"
     fun weekday() = if (en) weekdayEn else weekdayMs
     fun hijriLabel() = if (en) hijriLabelEn else hijriLabelMs
     fun monthName() = if (en) monthNameEn else monthNameMs
+    fun formatSyncTime(iso: String?): String? {
+        if (iso.isNullOrBlank()) return null
+        return try {
+            val zdt = java.time.Instant.parse(iso).atZone(MYT)
+            "%04d-%02d-%02d %02d:%02d".format(
+                zdt.year, zdt.monthValue, zdt.dayOfMonth, zdt.hour, zdt.minute
+            )
+        } catch (_: Exception) {
+            iso.take(16).replace('T', ' ')
+        }
+    }
 }
 
 private fun JSONObject.str(k: String): String = optString(k, "")
@@ -77,6 +90,7 @@ fun parseSnapshot(json: String): Snapshot? = try {
         Snapshot(
             raw = o,
             language = o.str("language").ifBlank { "ms" },
+            theme = o.str("theme").ifBlank { "system" },
             stateName = loc.str("stateName"), zoneCode = loc.str("zoneCode"),
             zoneName = loc.str("zoneName"), schoolGroup = loc.str("schoolGroup"),
             todayDate = today.str("date"),
@@ -111,7 +125,8 @@ fun parseSnapshot(json: String): Snapshot? = try {
                     it.optInt("daysUntil"), it.str("group"))
             } ?: emptyList(),
             prayerUpdatedAt = status.strOrNull("prayerUpdatedAt"),
-            prayerSource = status.str("prayerSource").ifBlank { "none" }
+            prayerSource = status.str("prayerSource").ifBlank { "none" },
+            lastUpdatedAt = status.strOrNull("lastUpdatedAt")
         )
     }
 } catch (e: Exception) { null }
