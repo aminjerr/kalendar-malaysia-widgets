@@ -60,17 +60,23 @@ if (existsSync('android')) {
         </activity>`),
     'AndroidManifest kalendar:// deep link');
 
-  // Launcher icon fallback from Calendar branding if present in pwa-source/.
+  // Launcher icon (legacy + adaptive foreground) from KALENDAR MALAYSIA branding.
   const iconSrc = existsSync('pwa-source/icon-512.png') ? 'pwa-source/icon-512.png'
-    : (existsSync('www/icon-512.png') ? 'www/icon-512.png' : null);
+    : (existsSync('native/android/app/src/main/res/drawable-nodpi/ic_launcher_kalendar.png')
+      ? 'native/android/app/src/main/res/drawable-nodpi/ic_launcher_kalendar.png'
+      : (existsSync('www/icon-512.png') ? 'www/icon-512.png' : null));
   if (iconSrc) {
     for (const density of ['mipmap-mdpi','mipmap-hdpi','mipmap-xhdpi','mipmap-xxhdpi','mipmap-xxxhdpi']) {
       const dir = join('android/app/src/main/res', density);
       mkdirSync(dir, { recursive: true });
       cpSync(iconSrc, join(dir, 'ic_launcher.png'));
       cpSync(iconSrc, join(dir, 'ic_launcher_round.png'));
+      cpSync(iconSrc, join(dir, 'ic_launcher_foreground.png'));
     }
-    console.log(`Copied app icon from ${iconSrc} to mipmap-*`);
+    // Remove default Capacitor drawable background if present so adaptive icon uses @color/ic_launcher_background.
+    const capBg = 'android/app/src/main/res/drawable/ic_launcher_background.xml';
+    if (existsSync(capBg)) rmSync(capBg);
+    console.log(`Copied app icon (legacy + adaptive) from ${iconSrc} to mipmap-*`);
   }
 
   // minSdk 26 for java.time.
