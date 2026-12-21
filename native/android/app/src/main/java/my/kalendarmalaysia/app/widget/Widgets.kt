@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -101,8 +100,7 @@ private fun EmptyState(en: Boolean) {
 /* ---------------- Widget 1: daily calendar ---------------- */
 
 class DailyWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(
-        DpSize(120.dp, 120.dp), DpSize(250.dp, 120.dp), DpSize(250.dp, 250.dp)))
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetRepository.read(context)
         provideContent { DailyContent(context, data) }
@@ -173,9 +171,7 @@ private fun DailyContent(context: Context, data: Snapshot?) {
 /* ---------------- Widget 2: prayer times ---------------- */
 
 class PrayerWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(
-        DpSize(120.dp, 120.dp), DpSize(250.dp, 120.dp),
-        DpSize(250.dp, 250.dp), DpSize(340.dp, 250.dp)))
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetRepository.read(context)
         provideContent { PrayerContent(context, data) }
@@ -190,17 +186,9 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
     Shell(context, "prayer", prayer = true) {
         if (data == null) { EmptyState(false); return@Shell }
         val (_, next) = PrayerCalc.nextPrayer(data.prayerDays)
-        val big = LocalSize.current.height >= 190.dp &&
-            LocalSize.current.width >= 200.dp
         Column(GlanceModifier.fillMaxSize()) {
             Text("${data.zoneName} · ${data.zoneCode}",
-                style = style(if (big) 12 else 11, KMColors.GreenMuted, true),
-                maxLines = 1)
-            if (big) {
-                Text(data.hijriLabel(),
-                    style = style(12, KMColors.Gold, true), maxLines = 1)
-                Spacer(GlanceModifier.height(6.dp))
-            }
+                style = style(11, KMColors.GreenMuted, true), maxLines = 1)
             if (next == null) {
                 Spacer(GlanceModifier.height(6.dp))
                 Text(if (data.en) "Prayer times unavailable. Open the app to refresh."
@@ -211,77 +199,34 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
                     style = style(10, KMColors.GreenMuted, true))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (data.en) next.nameEn else next.nameMs,
-                        style = style(if (big) 38 else 26, KMColors.White, true),
-                        maxLines = 1)
-                    Spacer(GlanceModifier.width(10.dp))
-                    Text(next.time,
-                        style = style(if (big) 38 else 26, KMColors.Gold, true))
+                        style = style(26, KMColors.White, true), maxLines = 1)
+                    Spacer(GlanceModifier.width(8.dp))
+                    Text(next.time, style = style(26, KMColors.Gold, true))
                 }
                 // Render-time remaining time; Android refresh budget is
                 // respected, this does not tick every second.
                 Text(PrayerCalc.countdownText(next, data.en),
-                    style = style(if (big) 18 else 14, KMColors.White, true))
+                    style = style(14, KMColors.White, true))
                 if (LocalSize.current.width >= 200.dp) {
                     val today = data.prayerDays.firstOrNull {
                         it.date == LocalDate.now(MYT).toString()
                     } ?: data.prayerDays.firstOrNull()
                     if (today != null) {
-                        if (big) {
-                            // Big layout: full schedule in two rows,
-                            // next prayer highlighted in gold.
-                            Spacer(GlanceModifier.height(14.dp))
+                        Spacer(GlanceModifier.height(8.dp))
+                        Row(GlanceModifier.fillMaxWidth()) {
                             listOf(
-                                listOf("Subuh" to today.fajr,
-                                    "Syuruk" to (today.syuruk ?: "--"),
-                                    "Zohor" to today.dhuhr),
-                                listOf("Asar" to today.asr,
-                                    "Maghrib" to today.maghrib,
-                                    "Isyak" to today.isha)
-                            ).forEach { row ->
-                                Row(GlanceModifier.fillMaxWidth()) {
-                                    row.forEach { (name, time) ->
-                                        val isNext = name == next.nameMs
-                                        Column(
-                                            GlanceModifier.defaultWeight()
-                                                .background(
-                                                    if (isNext) KMColors.Gold
-                                                    else Color.Transparent)
-                                                .cornerRadius(12.dp)
-                                                .padding(vertical = 6.dp),
-                                            horizontalAlignment =
-                                                Alignment.CenterHorizontally
-                                        ) {
-                                            Text(name, style = style(11,
-                                                if (isNext) KMColors.Navy
-                                                else KMColors.GreenMuted,
-                                                true, TextAlign.Center),
-                                                maxLines = 1)
-                                            Text(time, style = style(15,
-                                                if (isNext) KMColors.Navy
-                                                else KMColors.White,
-                                                true, TextAlign.Center))
-                                        }
-                                    }
-                                }
-                                Spacer(GlanceModifier.height(6.dp))
-                            }
-                        } else {
-                            Spacer(GlanceModifier.height(8.dp))
-                            Row(GlanceModifier.fillMaxWidth()) {
-                                listOf(
-                                    "Subuh" to today.fajr, "Zohor" to today.dhuhr,
-                                    "Asar" to today.asr, "Maghrib" to today.maghrib,
-                                    "Isyak" to today.isha
-                                ).forEach { (name, time) ->
-                                    Column(GlanceModifier.defaultWeight(),
-                                        horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(name, style = style(10,
-                                            KMColors.GreenMuted, true,
-                                            TextAlign.Center), maxLines = 1)
-                                        Text(time, style = style(12,
-                                            KMColors.White, true,
-                                            TextAlign.Center))
-                                    }
+                                "Subuh" to today.fajr, "Zohor" to today.dhuhr,
+                                "Asar" to today.asr, "Maghrib" to today.maghrib,
+                                "Isyak" to today.isha
+                            ).forEach { (name, time) ->
+                                Column(GlanceModifier.defaultWeight(),
+                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(name, style = style(10,
+                                        KMColors.GreenMuted, true,
+                                        TextAlign.Center), maxLines = 1)
+                                    Text(time, style = style(12,
+                                        KMColors.White, true,
+                                        TextAlign.Center))
                                 }
                             }
                         }
@@ -305,9 +250,7 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
 /* ---------------- Widget 3: monthly calendar ---------------- */
 
 class MonthWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(
-        DpSize(120.dp, 120.dp), DpSize(180.dp, 150.dp),
-        DpSize(250.dp, 180.dp), DpSize(250.dp, 250.dp), DpSize(340.dp, 250.dp)))
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetRepository.read(context)
         provideContent { MonthContent(context, data) }
@@ -373,8 +316,7 @@ private fun MonthContent(context: Context, data: Snapshot?) {
 /* ---------------- Widget 4: upcoming holiday ---------------- */
 
 class HolidayWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(
-        DpSize(120.dp, 120.dp), DpSize(250.dp, 120.dp), DpSize(250.dp, 250.dp)))
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetRepository.read(context)
         provideContent { HolidayContent(context, data) }
