@@ -25,6 +25,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -281,7 +282,7 @@ private fun MonthContent(context: Context, data: Snapshot?) {
                         val bg = if (day.isToday) Color(0xFF1D6FF2)
                                  else Color.Transparent
                         Column(
-                            GlanceModifier.defaultWeight().fillMaxSize()
+                            GlanceModifier.defaultWeight().fillMaxHeight()
                                 .background(bg).cornerRadius(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalAlignment = Alignment.CenterVertically
