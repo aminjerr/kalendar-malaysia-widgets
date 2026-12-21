@@ -72,4 +72,82 @@ if (existsSync('android')) {
       const dir = join('android/app/src/main/res', density);
       mkdirSync(dir, { recursive: true });
       cpSync(iconSrc, join(dir, 'ic_launcher.png'));
-      cpSync(iconSrc, j
+      cpSync(iconSrc, join(dir, 'ic_launcher_round.png'));
+      cpSync(iconSrc, join(dir, 'ic_launcher_foreground.png'));
+    }
+    // Remove default Capacitor drawable background if present so adaptive icon uses @color/ic_launcher_background.
+    const capBg = 'android/app/src/main/res/drawable/ic_launcher_background.xml';
+    if (existsSync(capBg)) rmSync(capBg);
+    console.log(`Copied app icon (legacy + adaptive) from ${iconSrc} to mipmap-*`);
+  }
+
+  // minSdk 26 for java.time.
+  const vars = 'android/variables.gradle';
+  if (existsSync(vars)) {
+    let v = read(vars);
+    v = v.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 26');
+    write(vars, v);
+    console.log('variables.gradle minSdkVersion = 26');
+  }
+
+  // Capacitor template has no Kotlin plugin classpath; register it or
+  // "apply plugin: 'kotlin-android'" fails with plugin not found.
+  const rootGradle = 'android/build.gradle';
+  if (existsSync(rootGradle)) {
+    patchOnce(rootGradle, 'kotlin-gradle-plugin', s => s.replace(
+      /(classpath\s+['"]com\.android\.tools\.build:gradle:[^'"]+['"])/,
+      "$1\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'"),
+      'root build.gradle Kotlin plugin classpath');
+  }
+  // app/build.gradle: Kotlin Android + Compose compiler (Glance) + deps + version management.
+  const gradle = 'android/app/build.gradle';
+  const pkg = JSON.parse(read('package.json'));
+  const verName = process.env.APP_VERSION_NAME || pkg.version || '1.2.1';
+  const verCode = process.env.APP_VERSION_CODE || String(Math.max(1, parseInt(verName.split('.')[0], 10) * 10000 + parseInt(verName.split('.')[1] || '0', 10) * 100 + parseInt(verName.split('.')[2] || '0', 10)));
+  patchOnce(gradle, 'kalendar-widgets-gradle', s => {
+    s = s.replace(/versionName\s+"[^"]*"/, `versionName "${verName}"`);
+    s = s.replace(/versionCode\s+\d+/, `versionCode ${verCode}`);
+    if (!s.includes('kotlin-android')) {
+      s = s.replace("apply plugin: 'com.android.application'",
+        "apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'");
+    }
+    s += `
+
+// kalendar-widgets-gradle: Jetpack Glance needs the Compose compiler.
+android {
+    buildFeatures { compose true }
+    composeOptions { kotlinCompilerExtensionVersion '1.5.14' }
+    kotlinOptions { jvmTarget = '17' }
+}
+dependencies {
+    implementation "androidx.glance:glance-appwidget:1.1.1"
+    implementation "androidx.datastore:datastore-preferences:1.1.1"
+    implementation "androidx.work:work-runtime-ktx:2.9.0"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
+}
+`;
+    return s;
+  }, `app/build.gradle Kotlin/Compose/Glance (${verName} / ${verCode})`);
+} else {
+  console.log('android/ not found. Run: npx cap add android');
+}
+
+if (existsSync('ios')) {
+  cpSync('native/ios/App/App/KalendarWidgetPlugin.swift',
+         'ios/App/App/KalendarWidgetPlugin.swift');
+  console.log([
+    'iOS manual steps in Xcode (cannot be scripted reliably):',
+    '1. File > New > Target > Widget Extension, name: KalendarWidgets,',
+    '   bundle id: my.kalendarmalaysia.app.widgets, uncheck Live Activity',
+    '   and Configuration App Intent.',
+    '2. Replace generated Swift files with native/ios/KalendarWidgets/*.swift',
+    '   (KalendarWidgets target only, none in the App target).',
+    '3. Signing & Capabilities: add App Groups',
+    '   group.my.kalendarmalaysia.app to BOTH App and KalendarWidgets.',
+    '4. App target Info: add URL scheme "kalendar"',
+    '   (native/ios/Info.plist.snippet.xml).',
+    '5. Deployment target iOS 17+ for both targets.',
+  ].join('\n'));
+} else {
+  console.log('ios/ not found. Run on a Mac: npx cap add ios');
+}
