@@ -367,6 +367,6 @@ private fun HolidayContent(context: Context, data: Snapshot?) {
                     }
                 }
             }
-            if (LocalSize.current.height >= 200.dp) {
-                data.schoolBreaks.firstOrNull()?.let { s ->
-                    Spacer(GlanceModifier.height(
+                    }
+    }
+}
