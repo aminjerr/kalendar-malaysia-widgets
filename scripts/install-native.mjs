@@ -57,6 +57,15 @@ if (existsSync('android')) {
     console.log('variables.gradle minSdkVersion = 26');
   }
 
+  // Capacitor template has no Kotlin plugin classpath; register it or
+  // "apply plugin: 'kotlin-android'" fails with plugin not found.
+  const rootGradle = 'android/build.gradle';
+  if (existsSync(rootGradle)) {
+    patchOnce(rootGradle, 'kotlin-gradle-plugin', s => s.replace(
+      /(classpath\s+['"]com\.android\.tools\.build:gradle:[^'"]+['"])/,
+      "$1\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'"),
+      'root build.gradle Kotlin plugin classpath');
+  }
   // app/build.gradle: Kotlin Android + Compose compiler (Glance) + deps.
   const gradle = 'android/app/build.gradle';
   patchOnce(gradle, 'kalendar-widgets-gradle', s => {
