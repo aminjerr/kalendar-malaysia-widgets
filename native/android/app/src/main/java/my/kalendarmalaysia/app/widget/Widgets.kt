@@ -42,7 +42,7 @@ import java.time.LocalDate
 object KMColors {
     val Navy = Color(0xFF0B2A6B)
     val Gold = Color(0xFFFFC94D)
-    val Muted = Color(0xFFB9C8E8)
+    val Muted = Color(0xFFC9D8F7)
     val GreenMuted = Color(0xFFBFE8CF)
     val White = Color.White
     fun category(cat: String): Color = when (cat) {
@@ -80,7 +80,7 @@ private fun Shell(context: Context, view: String, prayer: Boolean,
             .background(ImageProvider(
                 if (prayer) R.drawable.widget_bg_green
                 else R.drawable.widget_bg_navy))
-            .cornerRadius(20.dp)
+            .cornerRadius(24.dp)
             .clickable(actionStartActivity(deepLink(context, view)))
             .padding(14.dp)
     ) { content() }
@@ -120,15 +120,19 @@ private fun DailyContent(context: Context, data: Snapshot?) {
         val monthName = date?.let {
             (if (data.en) MONTHS_EN else MONTHS_MS)[it.monthValue - 1]
         } ?: ""
+        val compact = LocalSize.current.width < 200.dp
         Column(GlanceModifier.fillMaxSize()) {
             Text(data.weekday().uppercase(), style = style(11, KMColors.Muted, true))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${date?.dayOfMonth ?: ""}", style = style(44, KMColors.White, true))
+                Text("${date?.dayOfMonth ?: ""}", style = style(if (compact) 36 else 44, KMColors.White, true))
                 Spacer(GlanceModifier.width(8.dp))
                 Column {
                     Text("$monthName ${date?.year ?: ""}",
-                        style = style(15, KMColors.White, true))
-                    Text(data.hijriLabel(), style = style(13, KMColors.Gold, true))
+                        style = style(if (compact) 13 else 15, KMColors.White, true),
+                        maxLines = 1)
+                    Text(data.hijriLabel(),
+                        style = style(if (compact) 11 else 13, KMColors.Gold, true),
+                        maxLines = 1)
                 }
             }
             val badge = when {
@@ -157,8 +161,9 @@ private fun DailyContent(context: Context, data: Snapshot?) {
                 }
             } else {
                 data.todayEvents.firstOrNull()?.let { (title, cat) ->
-                    Text("● $title", style = style(12,
-                        KMColors.category(cat)), maxLines = 1)
+                    Text("● ${if (compact) title.substringBefore(" (") else title}",
+                        style = style(if (compact) 11 else 12,
+                            KMColors.category(cat)), maxLines = 1)
                 }
             }
         }
@@ -201,8 +206,6 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
                     Spacer(GlanceModifier.width(8.dp))
                     Text(next.time, style = style(26, KMColors.Gold, true))
                 }
-                // Render-time remaining time; Android refresh budget is
-                // respected, this does not tick every second.
                 Text(PrayerCalc.countdownText(next, data.en),
                     style = style(14, KMColors.White, true))
                 if (LocalSize.current.width >= 200.dp) {
@@ -234,7 +237,7 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
             if (LocalSize.current.height >= 200.dp) {
                 Spacer(GlanceModifier.height(6.dp))
                 val src = when (data.prayerSource) {
-                    "live" -> if (data.en) "JAKIM e-Solat" else "JAKIM e-Solat"
+                    "live" -> "JAKIM e-Solat"
                     "cache" -> if (data.en) "Cached JAKIM data" else "Data JAKIM cache"
                     else -> if (data.en) "No prayer data yet" else "Belum ada data solat"
                 }
@@ -276,7 +279,7 @@ private fun MonthContent(context: Context, data: Snapshot?) {
                                 TextAlign.Center))
                     }
             }
-            data.monthDays.chunked(7).forEach { week ->
+            data.monthDays.chunked(7).filter { week -> week.any { it.inMonth } }.forEach { week ->
                 Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
                     week.forEach { day ->
                         val bg = if (day.isToday) Color(0xFF1D6FF2)
@@ -349,24 +352,21 @@ private fun HolidayContent(context: Context, data: Snapshot?) {
                         (if (data.en) "All states" else "Semua negeri")
                      else data.stateName,
                     style = style(11, KMColors.Muted), maxLines = 1)
+                if (LocalSize.current.height >= 170.dp) {
+                    data.holidays.drop(1).take(2).forEach { h ->
+                        Spacer(GlanceModifier.height(8.dp))
+                        Text(h.title, style = style(13, KMColors.White, true),
+                            maxLines = 1)
+                        Text("${h.date} · " + when {
+                                h.daysUntil == 1 ->
+                                    if (data.en) "tomorrow" else "esok"
+                                else ->
+                                    if (data.en) "in ${h.daysUntil} days"
+                                    else "lagi ${h.daysUntil} hari"
+                            }, style = style(11, KMColors.Muted), maxLines = 1)
+                    }
+                }
             }
             if (LocalSize.current.height >= 200.dp) {
                 data.schoolBreaks.firstOrNull()?.let { s ->
-                    Spacer(GlanceModifier.height(8.dp))
-                    Text(if (data.en) "SCHOOL (GROUP ${s.group})"
-                         else "SEKOLAH (KUMPULAN ${s.group})",
-                        style = style(10, KMColors.Muted, true))
-                    Text(s.title, style = style(13, KMColors.White, true),
-                        maxLines = 2)
-                    Text("${s.date} · " + when {
-                            s.daysUntil == 0 ->
-                                if (data.en) "ongoing" else "sedang berlangsung"
-                            else ->
-                                if (data.en) "in ${s.daysUntil} days"
-                                else "lagi ${s.daysUntil} hari"
-                        }, style = style(11, KMColors.Muted), maxLines = 1)
-                }
-            }
-        }
-    }
-}
+                    Spacer(GlanceModifier.height(
