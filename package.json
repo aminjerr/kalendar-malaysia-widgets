@@ -1,0 +1,24 @@
+{
+  "name": "kalendar-malaysia-native",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Native companion (Capacitor) + home screen widgets for KALENDAR MALAYSIA. The PWA remains the main app.",
+  "scripts": {
+    "sync:pwa": "node scripts/sync-pwa.mjs pwa-source",
+    "install:native": "node scripts/install-native.mjs",
+    "validate:sample": "node scripts/validate-snapshot.mjs src/widget-data.sample.json",
+    "cap:sync": "npm run sync:pwa && npx cap sync",
+    "android": "npm run cap:sync && npx cap open android",
+    "ios": "npm run cap:sync && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.1",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/ios": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "typescript": "^5.6.0"
+  }
+}

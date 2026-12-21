@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_daily_label">Kalendar Harian</string>
+    <string name="widget_daily_desc">Tarikh Masihi, Hijrah dan acara hari ini</string>
+    <string name="widget_prayer_label">Waktu Solat</string>
+    <string name="widget_prayer_desc">Solat seterusnya dan waktu JAKIM zon anda</string>
+    <string name="widget_month_label">Kalendar Bulanan</string>
+    <string name="widget_month_desc">Grid bulan dengan penanda cuti dan acara</string>
+    <string name="widget_holiday_label">Cuti Akan Datang</string>
+    <string name="widget_holiday_desc">Cuti umum dan cuti sekolah seterusnya</string>
+</resources>

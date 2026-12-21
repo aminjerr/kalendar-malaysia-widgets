@@ -1,0 +1,42 @@
+        <!-- KALENDAR MALAYSIA widgets: paste inside <application>, and add
+             the kalendar:// intent-filter inside MainActivity. -->
+        <receiver android:name=".widget.DailyWidgetReceiver"
+            android:exported="true" android:label="@string/widget_daily_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_daily_info" />
+        </receiver>
+        <receiver android:name=".widget.PrayerWidgetReceiver"
+            android:exported="true" android:label="@string/widget_prayer_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_prayer_info" />
+        </receiver>
+        <receiver android:name=".widget.MonthWidgetReceiver"
+            android:exported="true" android:label="@string/widget_month_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_month_info" />
+        </receiver>
+        <receiver android:name=".widget.HolidayWidgetReceiver"
+            android:exported="true" android:label="@string/widget_holiday_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_holiday_info" />
+        </receiver>
+        <!-- Inside MainActivity, next to the MAIN/LAUNCHER intent-filter:
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="kalendar" />
+        </intent-filter>
+        -->

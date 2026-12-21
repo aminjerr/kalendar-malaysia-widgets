@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KalendarWidgetData",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "timezone",
+    "language",
+    "theme",
+    "location",
+    "today",
+    "prayerDays",
+    "month",
+    "upcomingHolidays",
+    "upcomingSchoolBreaks",
+    "status"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "generatedAt": {
+      "type": "string"
+    },
+    "timezone": {
+      "const": "Asia/Kuala_Lumpur"
+    },
+    "language": {
+      "enum": [
+        "ms",
+        "en"
+      ]
+    },
+    "theme": {
+      "enum": [
+        "light",
+        "dark",
+        "system"
+      ]
+    },
+    "location": {
+      "type": "object",
+      "required": [
+        "stateCode",
+        "stateName",
+        "zoneCode",
+        "zoneName",
+        "schoolGroup"
+      ]
+    },
+    "today": {
+      "type": "object",
+      "required": [
+        "date",
+        "weekdayMs",
+        "weekdayEn",
+        "hijri",
+        "events"
+      ]
+    },
+    "prayerDays": {
+      "type": "array",
+      "maxItems": 14,
+      "items": {
+        "type": "object",
+        "required": [
+          "date",
+          "fajr",
+          "dhuhr",
+          "asr",
+          "maghrib",
+          "isha"
+        ]
+      }
+    },
+    "month": {
+      "type": "object",
+      "required": [
+        "year",
+        "month",
+        "nameMs",
+        "nameEn",
+        "days"
+      ],
+      "properties": {
+        "days": {
+          "type": "array",
+          "minItems": 42,
+          "maxItems": 42
+        }
+      }
+    },
+    "upcomingHolidays": {
+      "type": "array"
+    },
+    "upcomingSchoolBreaks": {
+      "type": "array"
+    },
+    "personalUpcoming": {
+      "type": "array"
+    },
+    "status": {
+      "type": "object",
+      "required": [
+        "lastUpdatedAt",
+        "prayerSource"
+      ],
+      "properties": {
+        "prayerSource": {
+          "enum": [
+            "live",
+            "cache",
+            "none"
+          ]
+        }
+      }
+    }
+  }
+}

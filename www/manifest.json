@@ -1,0 +1,66 @@
+{
+  "id": "./index.html",
+  "name": "KALENDAR MALAYSIA, Cuti Umum, Cuti Sekolah & Waktu Solat JAKIM",
+  "short_name": "Kalendar MY",
+  "description": "Kalendar Malaysia lengkap: cuti umum persekutuan & negeri, cuti sekolah KPM, tarikh Hijri dan waktu solat rasmi JAKIM e-Solat.",
+  "lang": "ms",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b2a6b",
+  "theme_color": "#0b2a6b",
+  "categories": [
+    "productivity",
+    "utilities",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "prefer_related_applications": false,
+  "dir": "ltr",
+  "shortcuts": [
+    {
+      "name": "Utama",
+      "short_name": "Utama",
+      "url": "./index.html?view=home"
+    },
+    {
+      "name": "Kalendar",
+      "short_name": "Kalendar",
+      "url": "./index.html?view=calendar"
+    },
+    {
+      "name": "Agenda",
+      "short_name": "Agenda",
+      "url": "./index.html?view=agenda"
+    },
+    {
+      "name": "Waktu Solat",
+      "short_name": "Solat",
+      "url": "./index.html?view=prayer"
+    }
+  ]
+}

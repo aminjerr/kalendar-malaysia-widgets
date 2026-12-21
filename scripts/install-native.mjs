@@ -1,0 +1,106 @@
+// Copy native widget modules into Capacitor-generated android/ and ios/.
+// Run AFTER: npm install && npx cap add android (and/or ios on a Mac).
+// Android: copies Kotlin/res, replaces MainActivity, patches manifest,
+// variables.gradle (minSdk 26) and app/build.gradle (Kotlin + Compose +
+// Glance/DataStore/WorkManager). Idempotent: safe to run more than once.
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+function read(f) { return readFileSync(f, 'utf8'); }
+function write(f, s) { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, s); }
+function patchOnce(file, marker, fn, label) {
+  let s = read(file);
+  if (s.includes(marker)) { console.log('already patched:', label); return; }
+  s = fn(s);
+  write(file, s);
+  console.log('patched:', label);
+}
+
+if (existsSync('android')) {
+  const srcJava = 'native/android/app/src/main/java';
+  const dstJava = 'android/app/src/main/java';
+  cpSync(srcJava, dstJava, { recursive: true });
+  cpSync('native/android/app/src/main/res', 'android/app/src/main/res', { recursive: true });
+
+  // MainActivity: replace generated Java/Kotlin file with widget version.
+  const pkgDir = join(dstJava, 'my/kalendarmalaysia/app');
+  const snippet = read('native/android/MainActivity.kt.snippet');
+  write(join(pkgDir, 'MainActivity.kt'), snippet);
+  const javaMain = join(pkgDir, 'MainActivity.java');
+  if (existsSync(javaMain)) rmSync(javaMain);
+  console.log('MainActivity.kt installed');
+
+  // Manifest: widget receivers inside <application>.
+  const manifest = 'android/app/src/main/AndroidManifest.xml';
+  const receivers = read('native/android/AndroidManifest.snippet.xml')
+    .replace(/<!--[\s\S]*?-->/g, '').trim();
+  patchOnce(manifest, 'DailyWidgetReceiver',
+    s => s.replace('</application>', receivers + '\n    </application>'),
+    'AndroidManifest receivers');
+  // Deep link kalendar:// inside MainActivity (first </activity>).
+  patchOnce(manifest, 'android:scheme="kalendar"',
+    s => s.replace('</activity>', `            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kalendar" />
+            </intent-filter>
+        </activity>`),
+    'AndroidManifest kalendar:// deep link');
+
+  // minSdk 26 for java.time.
+  const vars = 'android/variables.gradle';
+  if (existsSync(vars)) {
+    let v = read(vars);
+    v = v.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 26');
+    write(vars, v);
+    console.log('variables.gradle minSdkVersion = 26');
+  }
+
+  // app/build.gradle: Kotlin Android + Compose compiler (Glance) + deps.
+  const gradle = 'android/app/build.gradle';
+  patchOnce(gradle, 'kalendar-widgets-gradle', s => {
+    if (!s.includes('kotlin-android')) {
+      s = s.replace("apply plugin: 'com.android.application'",
+        "apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'");
+    }
+    s += `
+
+// kalendar-widgets-gradle: Jetpack Glance needs the Compose compiler.
+android {
+    buildFeatures { compose true }
+    composeOptions { kotlinCompilerExtensionVersion '1.5.14' }
+    kotlinOptions { jvmTarget = '17' }
+}
+dependencies {
+    implementation "androidx.glance:glance-appwidget:1.1.1"
+    implementation "androidx.datastore:datastore-preferences:1.1.1"
+    implementation "androidx.work:work-runtime-ktx:2.9.0"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
+}
+`;
+    return s;
+  }, 'app/build.gradle Kotlin/Compose/Glance');
+} else {
+  console.log('android/ not found. Run: npx cap add android');
+}
+
+if (existsSync('ios')) {
+  cpSync('native/ios/App/App/KalendarWidgetPlugin.swift',
+         'ios/App/App/KalendarWidgetPlugin.swift');
+  console.log([
+    'iOS manual steps in Xcode (cannot be scripted reliably):',
+    '1. File > New > Target > Widget Extension, name: KalendarWidgets,',
+    '   bundle id: my.kalendarmalaysia.app.widgets, uncheck Live Activity',
+    '   and Configuration App Intent.',
+    '2. Replace generated Swift files with native/ios/KalendarWidgets/*.swift',
+    '   (KalendarWidgets target only, none in the App target).',
+    '3. Signing & Capabilities: add App Groups',
+    '   group.my.kalendarmalaysia.app to BOTH App and KalendarWidgets.',
+    '4. App target Info: add URL scheme "kalendar"',
+    '   (native/ios/Info.plist.snippet.xml).',
+    '5. Deployment target iOS 17+ for both targets.',
+  ].join('\n'));
+} else {
+  console.log('ios/ not found. Run on a Mac: npx cap add ios');
+}

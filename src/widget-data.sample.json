@@ -1,0 +1,737 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-20T06:42:47.685Z",
+  "timezone": "Asia/Kuala_Lumpur",
+  "language": "ms",
+  "theme": "system",
+  "location": {
+    "stateCode": "SGR",
+    "stateName": "Selangor",
+    "zoneCode": "SGR01",
+    "zoneName": "Hulu Selangor, Gombak, Petaling/Shah Alam, Hulu Langat, Sepang",
+    "schoolGroup": "B"
+  },
+  "today": {
+    "date": "2026-12-20",
+    "weekdayMs": "Ahad",
+    "weekdayEn": "Sunday",
+    "hijri": {
+      "day": 10,
+      "month": 7,
+      "monthNameMs": "Rejab",
+      "monthNameEn": "Rajab",
+      "year": 1448,
+      "labelMs": "10 Rejab 1448H",
+      "labelEn": "10 Rajab 1448H"
+    },
+    "isPublicHoliday": false,
+    "isStateHoliday": false,
+    "isSchoolBreak": true,
+    "events": [
+      {
+        "title": "Cuti Akhir Persekolahan (Kumpulan B)",
+        "category": "school",
+        "start": "2026-12-05",
+        "end": "2026-12-31"
+      },
+      {
+        "title": "Mesyuarat PIBG",
+        "category": "personal",
+        "start": "2026-12-20",
+        "end": "2026-12-20"
+      }
+    ]
+  },
+  "prayerDays": [
+    {
+      "date": "2026-12-20",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-21",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-22",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-23",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-24",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-25",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-26",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-27",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-28",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-29",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-30",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2026-12-31",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2027-01-01",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    },
+    {
+      "date": "2027-01-02",
+      "imsak": "05:50",
+      "fajr": "06:00",
+      "syuruk": "07:10",
+      "dhuha": "07:35",
+      "dhuhr": "13:05",
+      "asr": "16:30",
+      "maghrib": "19:05",
+      "isha": "20:20",
+      "hijri": "1448-07-10"
+    }
+  ],
+  "month": {
+    "year": 2026,
+    "month": 12,
+    "nameMs": "Disember",
+    "nameEn": "December",
+    "days": [
+      {
+        "date": "2026-11-30",
+        "day": 30,
+        "inMonth": false,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2026-12-01",
+        "day": 1,
+        "inMonth": true,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2026-12-02",
+        "day": 2,
+        "inMonth": true,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2026-12-03",
+        "day": 3,
+        "inMonth": true,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2026-12-04",
+        "day": 4,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-05",
+        "day": 5,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-06",
+        "day": 6,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-07",
+        "day": 7,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-08",
+        "day": 8,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-09",
+        "day": 9,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-10",
+        "day": 10,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-11",
+        "day": 11,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "state",
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-12",
+        "day": 12,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-13",
+        "day": 13,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-14",
+        "day": 14,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-15",
+        "day": 15,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-16",
+        "day": 16,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-17",
+        "day": 17,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-18",
+        "day": 18,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-19",
+        "day": 19,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-20",
+        "day": 20,
+        "inMonth": true,
+        "isToday": true,
+        "markers": [
+          "school",
+          "personal"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "day": 21,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-22",
+        "day": 22,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-23",
+        "day": 23,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-24",
+        "day": 24,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-25",
+        "day": 25,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "federal",
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-26",
+        "day": 26,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-27",
+        "day": 27,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "day": 28,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-29",
+        "day": 29,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-30",
+        "day": 30,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2026-12-31",
+        "day": 31,
+        "inMonth": true,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2027-01-01",
+        "day": 1,
+        "inMonth": false,
+        "isToday": false,
+        "markers": [
+          "state"
+        ]
+      },
+      {
+        "date": "2027-01-02",
+        "day": 2,
+        "inMonth": false,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2027-01-03",
+        "day": 3,
+        "inMonth": false,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2027-01-04",
+        "day": 4,
+        "inMonth": false,
+        "isToday": false,
+        "markers": [
+          "school"
+        ]
+      },
+      {
+        "date": "2027-01-05",
+        "day": 5,
+        "inMonth": false,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2027-01-06",
+        "day": 6,
+        "inMonth": false,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2027-01-07",
+        "day": 7,
+        "inMonth": false,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2027-01-08",
+        "day": 8,
+        "inMonth": false,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2027-01-09",
+        "day": 9,
+        "inMonth": false,
+        "isToday": false,
+        "markers": []
+      },
+      {
+        "date": "2027-01-10",
+        "day": 10,
+        "inMonth": false,
+        "isToday": false,
+        "markers": []
+      }
+    ]
+  },
+  "upcomingHolidays": [
+    {
+      "title": "Hari Krismas",
+      "date": "2026-12-25",
+      "end": "2026-12-25",
+      "daysUntil": 5,
+      "weekdayMs": "Jumaat",
+      "weekdayEn": "Friday",
+      "scope": "federal",
+      "states": [
+        "JHR",
+        "KDH",
+        "KTN",
+        "MLK",
+        "NSN",
+        "PHG",
+        "PRK",
+        "PLS",
+        "PNG",
+        "SBH",
+        "SWK",
+        "SGR",
+        "TRG",
+        "KUL",
+        "PJY",
+        "LBN"
+      ]
+    },
+    {
+      "title": "Tahun Baharu",
+      "date": "2027-01-01",
+      "end": "2027-01-01",
+      "daysUntil": 12,
+      "weekdayMs": "Jumaat",
+      "weekdayEn": "Friday",
+      "scope": "state",
+      "states": [
+        "KUL",
+        "LBN",
+        "PJY",
+        "MLK",
+        "NSN",
+        "PHG",
+        "PRK",
+        "PNG",
+        "SBH",
+        "SWK",
+        "SGR"
+      ]
+    },
+    {
+      "title": "Hari Thaipusam",
+      "date": "2027-01-22",
+      "end": "2027-01-22",
+      "daysUntil": 33,
+      "weekdayMs": "Jumaat",
+      "weekdayEn": "Friday",
+      "scope": "state",
+      "states": [
+        "KUL",
+        "PJY",
+        "JHR",
+        "NSN",
+        "PRK",
+        "PNG",
+        "SGR"
+      ]
+    },
+    {
+      "title": "Tahun Baharu Cina",
+      "date": "2027-02-06",
+      "end": "2027-02-06",
+      "daysUntil": 48,
+      "weekdayMs": "Sabtu",
+      "weekdayEn": "Saturday",
+      "scope": "federal",
+      "states": [
+        "JHR",
+        "KDH",
+        "KTN",
+        "MLK",
+        "NSN",
+        "PHG",
+        "PRK",
+        "PLS",
+        "PNG",
+        "SBH",
+        "SWK",
+        "SGR",
+        "TRG",
+        "KUL",
+        "PJY",
+        "LBN"
+      ]
+    },
+    {
+      "title": "Tahun Baharu Cina (Hari Kedua)",
+      "date": "2027-02-07",
+      "end": "2027-02-07",
+      "daysUntil": 49,
+      "weekdayMs": "Ahad",
+      "weekdayEn": "Sunday",
+      "scope": "federal",
+      "states": [
+        "JHR",
+        "KDH",
+        "MLK",
+        "NSN",
+        "PHG",
+        "PRK",
+        "PLS",
+        "PNG",
+        "SBH",
+        "SWK",
+        "SGR",
+        "KUL",
+        "PJY",
+        "LBN"
+      ]
+    }
+  ],
+  "upcomingSchoolBreaks": [
+    {
+      "title": "Cuti Akhir Persekolahan (Kumpulan B)",
+      "date": "2026-12-05",
+      "end": "2026-12-31",
+      "daysUntil": 0,
+      "group": "B"
+    },
+    {
+      "title": "Sesi Persekolahan 2027 Bermula (Kumpulan B)",
+      "date": "2027-01-04",
+      "end": "2027-01-04",
+      "daysUntil": 15,
+      "group": "B"
+    },
+    {
+      "title": "Cuti Perayaan Tahun Baharu Cina",
+      "date": "2027-02-05",
+      "end": "2027-02-05",
+      "daysUntil": 47,
+      "group": "B"
+    }
+  ],
+  "personalUpcoming": [
+    {
+      "title": "Mesyuarat PIBG",
+      "date": "2026-12-20",
+      "startTime": "09:00"
+    }
+  ],
+  "status": {
+    "lastUpdatedAt": "2026-12-20T06:42:47.685Z",
+    "prayerUpdatedAt": "2026-12-20T00:00:00.000Z",
+    "prayerSource": "live",
+    "prayerZone": "SGR01"
+  }
+}

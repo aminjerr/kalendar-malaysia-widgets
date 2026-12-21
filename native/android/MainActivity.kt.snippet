@@ -1,0 +1,15 @@
+package my.kalendarmalaysia.app
+
+import android.os.Bundle
+import com.getcapacitor.BridgeActivity
+import my.kalendarmalaysia.app.widget.WidgetRefreshManager
+
+class MainActivity : BridgeActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        registerPlugin(KalendarWidgetPlugin::class.java)
+        super.onCreate(savedInstanceState)
+        // Keep the 6-hourly JAKIM refresh scheduled even if the user
+        // never changes settings after installing.
+        WidgetRefreshManager.schedule(this)
+    }
+}

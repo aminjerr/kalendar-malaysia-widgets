@@ -1,0 +1,14 @@
+<!-- Add to ios/App/App/Info.plist (App target) for widget deep links.
+     Widget taps open kalendar://home|prayer|calendar|holidays, which
+     Capacitor delivers to the web bridge as appUrlOpen. -->
+<key>CFBundleURLTypes</key>
+<array>
+    <dict>
+        <key>CFBundleURLName</key>
+        <string>my.kalendarmalaysia.app</string>
+        <key>CFBundleURLSchemes</key>
+        <array>
+            <string>kalendar</string>
+        </array>
+    </dict>
+</array>
