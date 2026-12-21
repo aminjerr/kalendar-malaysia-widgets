@@ -30,9 +30,18 @@ jobs:
         run: node scripts/install-native.mjs
       - name: Sync Capacitor
         run: npx cap sync android
-      - name: Build debug APK
-        working-directory: android
-        run: ./gradlew assembleDebug --stacktrace
+           - name: Build debug APK
+        shell: bash
+        run: |
+          set -o pipefail
+          cd android
+          ./gradlew assembleDebug --console=plain 2>&1 | tee ../build.log
+
+      - name: Show compile errors
+        if: failure()
+        run: |
+          echo "## Compile errors" >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^e: " build.log | head -n 60 >> "$GITHUB_STEP_SUMMARY" || echo "No e: lines found" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
