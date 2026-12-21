@@ -12,6 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
 
@@ -29,10 +31,16 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Validate widget snapshot schema
+        run: npm run validate:sample
+
+      - name: Sync latest Calendar PWA into www/
+        run: node scripts/sync-pwa.mjs pwa-source
+
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Install native widgets
+      - name: Install native widgets and notifications
         run: node scripts/install-native.mjs
 
       - name: Sync Capacitor
@@ -51,17 +59,54 @@ jobs:
           echo "## Compile errors" >> "$GITHUB_STEP_SUMMARY"
           grep -E "^e: " build.log | head -n 60 >> "$GITHUB_STEP_SUMMARY" || echo "No e: lines found" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload APK
+      - name: Build signed release APK (when secrets configured)
+        id: release_build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets not configured; skipping release APK build."
+            exit 0
+          fi
+          set -o pipefail
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+          cd android
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file="$(pwd)/app/release.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD" \
+            --console=plain 2>&1 | tee ../build-release.log
+          rm -f app/release.keystore
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v6
         with:
-          name: kalendar-malaysia-widget-debug-apk
+          name: kalendar-malaysia-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload signed release APK
+        if: steps.release_build.outputs.signed == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: kalendar-malaysia-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Attach APK to GitHub Release
         if: startsWith(github.ref, 'refs/tags/android-v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk "MYKALENDAR-${GITHUB_REF_NAME}-widget.apk"
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "MYKALENDAR Android ${GITHUB_REF_NAME#android-}" --notes "App MYKALENDAR untuk Android, siap dengan widget home screen."
-          gh release upload "$GITHUB_REF_NAME" "MYKALENDAR-${GITHUB_REF_NAME}-widget.apk" --clobber
+          cp android/app/build/outputs/apk/debug/app-debug.apk "KALENDAR-MALAYSIA-${GITHUB_REF_NAME}-debug.apk"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "KALENDAR MALAYSIA Android ${GITHUB_REF_NAME#android-}" --notes "Standalone Android app KALENDAR MALAYSIA with 4 Jetpack Glance widgets and native prayer-time notifications."
+          gh release upload "$GITHUB_REF_NAME" "KALENDAR-MALAYSIA-${GITHUB_REF_NAME}-debug.apk" --clobber
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "KALENDAR-MALAYSIA-${GITHUB_REF_NAME}-release.apk"
+            gh release upload "$GITHUB_REF_NAME" "KALENDAR-MALAYSIA-${GITHUB_REF_NAME}-release.apk" --clobber
+          fi

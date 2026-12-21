@@ -1,15 +1,32 @@
 package my.kalendarmalaysia.app
 
+import android.graphics.Color
 import android.os.Bundle
+import androidx.core.view.WindowCompat
 import com.getcapacitor.BridgeActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(KalendarWidgetPlugin::class.java)
         super.onCreate(savedInstanceState)
-        // Keep the 6-hourly JAKIM refresh scheduled even if the user
-        // never changes settings after installing.
+
+        // Match native system bars to the KALENDAR MALAYSIA navy identity.
+        window.statusBarColor = Color.parseColor("#0B2A6B")
+        window.navigationBarColor = Color.parseColor("#0B2A6B")
+        WindowCompat.getInsetsController(window, window.decorView)?.apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        PrayerNotificationScheduler.ensureChannel(this)
         WidgetRefreshManager.schedule(this)
+        CoroutineScope(Dispatchers.IO).launch {
+            PrayerNotificationScheduler.reschedule(this@MainActivity)
+        }
     }
 }

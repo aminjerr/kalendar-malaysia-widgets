@@ -1,0 +1,36 @@
+package my.kalendarmalaysia.app.widget
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/**
+ * Restores WorkManager sync, Glance widgets, and prayer-time alarms after
+ * device reboot, app update, or system clock/timezone changes.
+ */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action !in setOf(
+                Intent.ACTION_BOOT_COMPLETED,
+                Intent.ACTION_MY_PACKAGE_REPLACED,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                Intent.ACTION_TIME_CHANGED
+            )
+        ) return
+
+        WidgetRefreshManager.schedule(context)
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                WidgetRefreshManager.updateAll(context)
+                PrayerNotificationScheduler.reschedule(context)
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+}

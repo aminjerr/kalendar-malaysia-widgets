@@ -322,6 +322,8 @@ main{max-width:1080px;margin:0 auto;padding:16px calc(14px + var(--safe-r)) calc
 .prayer-table tr.today-row{background:#e8efff;font-weight:800}
 [data-theme="dark"] .prayer-table tr.today-row{background:#1a2c63}
 .prayer-table td:first-child,.prayer-table th:first-child{text-align:left}
+.android-card{margin-top:10px;text-decoration:none;color:inherit}
+.android-card[hidden]{display:none}
 /* Install + toast */
 .install-banner{position:fixed;left:calc(12px + var(--safe-l));right:calc(12px + var(--safe-r));bottom:calc(84px + var(--safe-b));z-index:65;
   display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:12px;align-items:start;
@@ -591,6 +593,11 @@ main{padding-top:14px}
       <h3 id="setAppTitle" data-i18n="setApp">Aplikasi</h3>
       <p class="muted small section-note" id="appStatus"></p>
       <button id="btnInstall2" class="btn btn-primary btn-block" type="button" hidden>⬇️ <span data-i18n="install">Pasang Aplikasi</span></button>
+      <a id="btnAndroidApp" class="donate-card android-card" href="https://github.com/aminjerr/kalendar-malaysia-widgets/releases/download/android-v1.0.0/MYKALENDAR-android-v1.0.0-widget.apk" hidden>
+        <span class="donate-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span>
+        <span class="donate-txt"><b data-i18n="androidAppT">App Android + Widget</b><span data-i18n="androidAppS">Download APK MYKALENDAR v1.0.0. App penuh siap dengan 4 widget home screen: harian, waktu solat, bulanan dan cuti akan datang.</span></span>
+        <span class="donate-go" data-i18n="androidAppGo">Download</span>
+      </a>
     </section>
     <section class="settings-section" aria-labelledby="setSupportTitle">
       <h3 id="setSupportTitle" data-i18n="supportApp">Sokong App</h3>
@@ -1127,7 +1134,7 @@ const KM_FESTIVALS = [
 ];
 
 const KM_META = {
-  app: 'KALENDAR MALAYSIA', version: '1.2.0', dataUpdated: '2026-12-20',
+  app: 'KALENDAR MALAYSIA', version: '1.2.1', dataUpdated: '2026-12-21',
   years: [2026, 2027],
   sources: [
     ['Hari Kelepasan Am','BKPP, Jabatan Perdana Menteri (kabinet.gov.my), jadual 2026 & 2027; Warta P.U.(B)111/112'],
@@ -1675,6 +1682,7 @@ const I18N = {
     themeSystem:'Sistem', themeLight:'Cerah', themeDark:'Gelap',
     setApp:'Aplikasi', appInstalled:'Aplikasi telah dipasang pada skrin utama.',
     appNotInstalled:'Belum dipasang sebagai aplikasi. Pemasangan adalah pilihan, semua fungsi tetap boleh digunakan dalam pelayar.',
+    androidAppT:'App Android + Widget', androidAppS:'Download APK MYKALENDAR v1.0.0. App penuh siap dengan 4 widget home screen: harian, waktu solat, bulanan dan cuti akan datang.', androidAppGo:'Download',
     notifyGranted:'Status: kebenaran notifikasi diberikan. Peringatan dihantar apabila app dibuka atau PWA aktif di latar belakang yang disokong, bukan jaminan azan latar belakang.',
     notifyDeniedStatus:'Status: kebenaran notifikasi ditolak. Hidupkan semula dalam tetapan pelayar atau tetapan app peranti untuk menerima peringatan.',
     notifyDefault:'Status: kebenaran notifikasi belum diminta. Hidupkan mana-mana peringatan di bawah dan benarkan apabila diminta.',
@@ -1758,6 +1766,7 @@ const I18N = {
     themeSystem:'System', themeLight:'Light', themeDark:'Dark',
     setApp:'App', appInstalled:'The app is installed on your home screen.',
     appNotInstalled:'Not installed as an app yet. Installing is optional, every feature still works in the browser.',
+    androidAppT:'Android App + Widgets', androidAppS:'Download the MYKALENDAR v1.0.0 APK. The full app with 4 home screen widgets: daily, prayer times, monthly and upcoming holidays.', androidAppGo:'Download',
     notifyGranted:'Status: notification permission granted. Reminders are sent while the app is open or the PWA is active in a supported background, not a guaranteed background azan.',
     notifyDeniedStatus:'Status: notification permission denied. Turn it back on in your browser or device app settings to receive reminders.',
     notifyDefault:'Status: notification permission not requested yet. Turn on any reminder below and allow it when asked.',
@@ -2781,7 +2790,10 @@ function installContext() {
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const inApp = /FBAN|FBAV|FBIOS|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview|WhatsApp|Telegram|Twitter/i.test(ua);
   const otherIOSBrowser = isiOS && /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua);
-  return { isiOS, inApp, otherIOSBrowser,
+  const isAndroid = /Android/i.test(ua);
+  const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
+    window.Capacitor.isNativePlatform());
+  return { isiOS, inApp, otherIOSBrowser, isAndroid, isNative,
            isFile: location.protocol === 'file:',
            isSecure: window.isSecureContext };
 }
@@ -2820,6 +2832,11 @@ function updateInstallUI() {
   $('btnInstall').textContent = t('install');
   const settingsBtn = $('btnInstall2');
   settingsBtn.hidden = installed;
+  const androidBtn = $('btnAndroidApp');
+  if (androidBtn) {
+    const ctx = installContext();
+    androidBtn.hidden = !(ctx.isAndroid && !ctx.isNative);
+  }
   const appStatus = $('appStatus');
   if (appStatus) appStatus.textContent = (installed ? t('appInstalled') : t('appNotInstalled')) +
     ` ${KM_META.app} v${KM_META.version}.`;

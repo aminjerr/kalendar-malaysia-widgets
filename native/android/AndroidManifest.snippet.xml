@@ -1,5 +1,4 @@
-        <!-- KALENDAR MALAYSIA widgets: paste inside <application>, and add
-             the kalendar:// intent-filter inside MainActivity. -->
+        <!-- KALENDAR MALAYSIA widgets & notification receivers -->
         <receiver android:name=".widget.DailyWidgetReceiver"
             android:exported="true" android:label="@string/widget_daily_label">
             <intent-filter>
@@ -32,11 +31,14 @@
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/widget_holiday_info" />
         </receiver>
-        <!-- Inside MainActivity, next to the MAIN/LAUNCHER intent-filter:
-        <intent-filter>
-            <action android:name="android.intent.action.VIEW" />
-            <category android:name="android.intent.category.DEFAULT" />
-            <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="kalendar" />
-        </intent-filter>
-        -->
+        <receiver android:name=".widget.PrayerAlarmReceiver"
+            android:exported="false" />
+        <receiver android:name=".widget.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
