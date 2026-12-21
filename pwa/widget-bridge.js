@@ -287,6 +287,45 @@
           .catch(function () {});
       }
     }
+    /* Mark native APK as installed so PWA install banners and "Cara Pasang" never appear. */
+    window.isInstalledApp = function () { return true; };
+    function applyNativeAppInfo() {
+      var banner = document.getElementById('installBanner');
+      if (banner) banner.hidden = true;
+      var btn1 = document.getElementById('btnInstall');
+      if (btn1) btn1.hidden = true;
+      var btn2 = document.getElementById('btnInstall2');
+      if (btn2) btn2.hidden = true;
+      var androidBtn = document.getElementById('btnAndroidApp');
+      if (androidBtn) androidBtn.hidden = true;
+      var manual = document.getElementById('installManual');
+      if (manual) manual.hidden = true;
+
+      var appStatus = document.getElementById('appStatus');
+      if (!appStatus) return;
+      var en = S && S.lang === 'en';
+      var fallbackVer = (typeof KM_META !== 'undefined' && KM_META.version) ? KM_META.version : '1.2.2';
+      var setLabel = function (ver, code) {
+        var buildText = code ? ' (Build ' + code + ')' : '';
+        appStatus.textContent = en
+          ? 'Installed as a native Android app. KALENDAR MALAYSIA v' + ver + buildText + '.'
+          : 'Dipasang sebagai aplikasi Android natif. KALENDAR MALAYSIA v' + ver + buildText + '.';
+      };
+      if (plugin && plugin.getAppInfo) {
+        plugin.getAppInfo()
+          .then(function (info) { setLabel(info.versionName || fallbackVer, info.versionCode); })
+          .catch(function () { setLabel(fallbackVer, null); });
+      } else {
+        setLabel(fallbackVer, null);
+      }
+    }
+    var origUpdateInstallUI = window.updateInstallUI;
+    window.updateInstallUI = function () {
+      if (typeof origUpdateInstallUI === 'function') origUpdateInstallUI();
+      applyNativeAppInfo();
+    };
+    applyNativeAppInfo();
+
     /* First sync after the app has rendered and prayer cache is warm. */
     setTimeout(function () { sync('immediate'); }, 1200);
   }
