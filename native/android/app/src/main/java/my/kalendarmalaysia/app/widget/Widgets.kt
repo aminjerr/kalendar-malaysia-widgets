@@ -206,6 +206,8 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
                     Spacer(GlanceModifier.width(8.dp))
                     Text(next.time, style = style(26, KMColors.Gold, true))
                 }
+                // Render-time remaining time; Android refresh budget is
+                // respected, this does not tick every second.
                 Text(PrayerCalc.countdownText(next, data.en),
                     style = style(14, KMColors.White, true))
                 if (LocalSize.current.width >= 200.dp) {
@@ -237,7 +239,7 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
             if (LocalSize.current.height >= 200.dp) {
                 Spacer(GlanceModifier.height(6.dp))
                 val src = when (data.prayerSource) {
-                    "live" -> "JAKIM e-Solat"
+                    "live" -> if (data.en) "JAKIM e-Solat" else "JAKIM e-Solat"
                     "cache" -> if (data.en) "Cached JAKIM data" else "Data JAKIM cache"
                     else -> if (data.en) "No prayer data yet" else "Belum ada data solat"
                 }
@@ -252,6 +254,7 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
 
 class MonthWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(
+        DpSize(120.dp, 120.dp), DpSize(180.dp, 150.dp),
         DpSize(250.dp, 180.dp), DpSize(250.dp, 250.dp), DpSize(340.dp, 250.dp)))
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetRepository.read(context)
@@ -266,17 +269,24 @@ class MonthWidgetReceiver : GlanceAppWidgetReceiver() {
 private fun MonthContent(context: Context, data: Snapshot?) {
     Shell(context, "calendar", prayer = false) {
         if (data == null) { EmptyState(false); return@Shell }
+        val compact = LocalSize.current.width < 200.dp
         Column(GlanceModifier.fillMaxSize()) {
             Text("${data.monthName()} ${data.monthYear}",
-                style = style(16, KMColors.White, true))
+                style = style(if (compact) 13 else 16, KMColors.White, true),
+                maxLines = 1)
             Spacer(GlanceModifier.height(4.dp))
             Row(GlanceModifier.fillMaxWidth()) {
-                (if (data.en) listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")
-                 else listOf("Isn","Sel","Rab","Kha","Jum","Sab","Ahd"))
+                (when {
+                    compact && data.en -> listOf("M","T","W","T","F","S","S")
+                    compact -> listOf("I","S","R","K","J","S","A")
+                    data.en -> listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")
+                    else -> listOf("Isn","Sel","Rab","Kha","Jum","Sab","Ahd")
+                })
                     .forEach { d ->
                         Text(d, GlanceModifier.defaultWeight(),
-                            style = style(10, KMColors.Muted, true,
-                                TextAlign.Center))
+                            style = style(if (compact) 9 else 10,
+                                KMColors.Muted, true, TextAlign.Center),
+                            maxLines = 1)
                     }
             }
             data.monthDays.chunked(7).filter { week -> week.any { it.inMonth } }.forEach { week ->
@@ -290,7 +300,7 @@ private fun MonthContent(context: Context, data: Snapshot?) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("${day.day}", style = style(12,
+                            Text("${day.day}", style = style(if (compact) 10 else 12,
                                 if (day.inMonth) KMColors.White
                                 else KMColors.Muted,
                                 day.isToday, TextAlign.Center))
@@ -367,6 +377,6 @@ private fun HolidayContent(context: Context, data: Snapshot?) {
                     }
                 }
             }
-                    }
+        }
     }
 }
