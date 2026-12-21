@@ -1,4 +1,4 @@
-.github/workflows/build-android.yml
+name: Build Android Widget APK
 
 on:
   workflow_dispatch:
