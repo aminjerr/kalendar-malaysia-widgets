@@ -71,8 +71,8 @@ private data class WidgetPalette(
     val primary: Color,
     val accent: Color,
     val muted: Color,
-    val todayBg: Color,
-    val prayerHighlight: Color
+    val todayBgRes: Int,
+    val prayerHighlightRes: Int
 )
 
 private fun resolveDark(context: Context, themePref: String?): Boolean {
@@ -95,19 +95,19 @@ private fun paletteFor(context: Context, themePref: String?, prayer: Boolean): W
                 bgRes = R.drawable.widget_bg_green,
                 primary = KMColors.White,
                 accent = KMColors.Gold,
-                muted = KMColors.GreenMuted,
-                todayBg = KMColors.TodayBgDark,
-                prayerHighlight = KMColors.PrayerHighlightDark
+                muted = Color(0xFFD9F5E5),
+                todayBgRes = R.drawable.widget_glass_today_dark,
+                prayerHighlightRes = R.drawable.widget_glass_pill_dark
             )
         } else {
             WidgetPalette(
                 isDark = false,
                 bgRes = R.drawable.widget_bg_green_light,
-                primary = Color(0xFF0E3B27),
-                accent = KMColors.GreenAccent,
-                muted = KMColors.GreenMutedLight,
-                todayBg = KMColors.GreenAccent,
-                prayerHighlight = KMColors.PrayerHighlightLight
+                primary = Color(0xFF0A2E1E),
+                accent = Color(0xFF0B6B3F),
+                muted = Color(0xFF215A3E),
+                todayBgRes = R.drawable.widget_glass_today_light,
+                prayerHighlightRes = R.drawable.widget_glass_pill_light
             )
         }
     } else {
@@ -117,19 +117,19 @@ private fun paletteFor(context: Context, themePref: String?, prayer: Boolean): W
                 bgRes = R.drawable.widget_bg_navy,
                 primary = KMColors.White,
                 accent = KMColors.Gold,
-                muted = KMColors.Muted,
-                todayBg = KMColors.TodayBgDark,
-                prayerHighlight = KMColors.PrayerHighlightDark
+                muted = Color(0xFFE0EAFF),
+                todayBgRes = R.drawable.widget_glass_today_dark,
+                prayerHighlightRes = R.drawable.widget_glass_pill_dark
             )
         } else {
             WidgetPalette(
                 isDark = false,
                 bgRes = R.drawable.widget_bg_light,
-                primary = KMColors.Ink,
-                accent = KMColors.GoldDark,
-                muted = KMColors.MutedLight,
-                todayBg = KMColors.TodayBgLight,
-                prayerHighlight = Color(0xFFDCE7FA)
+                primary = Color(0xFF091A3E),
+                accent = Color(0xFF9E5E00),
+                muted = Color(0xFF334B75),
+                todayBgRes = R.drawable.widget_glass_today_light,
+                prayerHighlightRes = R.drawable.widget_glass_pill_light
             )
         }
     }
@@ -169,12 +169,13 @@ private fun Shell(
     content: @Composable (WidgetPalette) -> Unit
 ) {
     val palette = paletteFor(context, themePref, prayer)
+    val compact = LocalSize.current.width < 200.dp || LocalSize.current.height < 160.dp
     Box(
         GlanceModifier.fillMaxSize()
             .background(ImageProvider(palette.bgRes))
-            .cornerRadius(24.dp)
+            .cornerRadius(if (compact) 22.dp else 26.dp)
             .clickable(actionStartActivity(deepLink(context, view)))
-            .padding(14.dp)
+            .padding(if (compact) 10.dp else 14.dp)
     ) { content(palette) }
 }
 
@@ -321,19 +322,21 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
                 } else {
                     if (data.en) "NEXT PRAYER" else "SOLAT SETERUSNYA"
                 }
-                Text(label, style = style(10, p.muted, true), maxLines = 1)
+                val compact = LocalSize.current.width < 200.dp || LocalSize.current.height < 160.dp
+                Text(label, style = style(if (compact) 9 else 10, p.muted, true), maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (data.en) next.nameEn else next.nameMs,
-                        style = style(24, p.primary, true),
+                        style = style(if (compact) 18 else 24, p.primary, true),
                         maxLines = 1
                     )
-                    Spacer(GlanceModifier.width(8.dp))
-                    Text(next.time, style = style(24, p.accent, true))
+                    Spacer(GlanceModifier.width(if (compact) 5.dp else 8.dp))
+                    Text(next.time, style = style(if (compact) 18 else 24, p.accent, true))
                 }
                 Text(
                     PrayerCalc.countdownText(next, data.en),
-                    style = style(13, p.primary, true)
+                    style = style(if (compact) 11 else 13, p.primary, true),
+                    maxLines = 1
                 )
                 if (LocalSize.current.width >= 200.dp) {
                     val today = data.prayerDays.firstOrNull {
@@ -350,11 +353,18 @@ private fun PrayerContent(context: Context, data: Snapshot?) {
                                 Triple("isha", "Isyak", today.isha)
                             ).forEach { (key, name, time) ->
                                 val isNext = next.key == key && next.date == today.date
+                                val slotMod = GlanceModifier.defaultWeight()
+                                    .then(
+                                        if (isNext) {
+                                            GlanceModifier.background(ImageProvider(p.prayerHighlightRes))
+                                        } else {
+                                            GlanceModifier
+                                        }
+                                    )
+                                    .cornerRadius(11.dp)
+                                    .padding(vertical = 4.dp)
                                 Column(
-                                    GlanceModifier.defaultWeight()
-                                        .background(if (isNext) p.prayerHighlight else Color.Transparent)
-                                        .cornerRadius(8.dp)
-                                        .padding(vertical = 3.dp),
+                                    slotMod,
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
@@ -447,10 +457,17 @@ private fun MonthContent(context: Context, data: Snapshot?) {
             data.monthDays.chunked(7).filter { week -> week.any { it.inMonth } }.forEach { week ->
                 Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
                     week.forEach { day ->
-                        val bg = if (day.isToday) p.todayBg else Color.Transparent
+                        val cellMod = GlanceModifier.defaultWeight().fillMaxHeight()
+                            .then(
+                                if (day.isToday) {
+                                    GlanceModifier.background(ImageProvider(p.todayBgRes))
+                                } else {
+                                    GlanceModifier
+                                }
+                            )
+                            .cornerRadius(9.dp)
                         Column(
-                            GlanceModifier.defaultWeight().fillMaxHeight()
-                                .background(bg).cornerRadius(8.dp),
+                            cellMod,
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -531,10 +548,11 @@ private fun HolidayContent(context: Context, data: Snapshot?) {
                     style = style(13, p.primary, true)
                 )
             } else {
-                Text(next.title, style = style(17, p.primary, true), maxLines = 2)
+                val compact = LocalSize.current.width < 200.dp || LocalSize.current.height < 160.dp
+                Text(next.title, style = style(if (compact) 13 else 17, p.primary, true), maxLines = 2)
                 Text(
                     "${if (data.en) next.weekdayEn else next.weekdayMs}, ${next.date}",
-                    style = style(12, p.muted),
+                    style = style(if (compact) 10 else 12, p.muted),
                     maxLines = 1
                 )
                 Text(
@@ -543,13 +561,13 @@ private fun HolidayContent(context: Context, data: Snapshot?) {
                         next.daysUntil == 1 -> if (data.en) "Tomorrow" else "Esok"
                         else -> if (data.en) "in ${next.daysUntil} days" else "lagi ${next.daysUntil} hari"
                     },
-                    style = style(20, p.accent, true)
+                    style = style(if (compact) 16 else 20, p.accent, true)
                 )
                 Text(
                     if (next.scope == "federal") {
                         if (data.en) "All states" else "Semua negeri"
                     } else data.stateName,
-                    style = style(11, p.muted),
+                    style = style(if (compact) 10 else 11, p.muted),
                     maxLines = 1
                 )
                 if (LocalSize.current.height >= 170.dp) {

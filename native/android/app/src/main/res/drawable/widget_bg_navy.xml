@@ -1,20 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Ultra-clear dark Liquid Glass base veil so the wallpaper shines through -->
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="24dp" />
-            <gradient android:angle="315"
-                android:startColor="#D91C4A9E"
-                android:centerColor="#C20B2A6B"
-                android:endColor="#E6071B45" />
-            <stroke android:width="1dp" android:color="#73FFFFFF" />
+            <corners android:radius="26dp" />
+            <gradient
+                android:angle="315"
+                android:startColor="#3DFFFFFF"
+                android:centerColor="#1C0C1A38"
+                android:endColor="#38060E24" />
+            <stroke
+                android:width="1dp"
+                android:color="#80FFFFFF" />
         </shape>
     </item>
-    <item android:bottom="48dp">
+    <!-- Inner subtle rim bevel for glass thickness -->
+    <item
+        android:top="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
         <shape android:shape="rectangle">
-            <corners android:radius="24dp" />
-            <gradient android:angle="270"
-                android:startColor="#38FFFFFF"
+            <corners android:radius="25dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#30FFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:endColor="#1AFFFFFF" />
+            <stroke
+                android:width="0.75dp"
+                android:color="#2EFFFFFF" />
+        </shape>
+    </item>
+    <!-- Top-left diagonal specular refraction sheen -->
+    <item android:bottom="56dp" android:right="18dp">
+        <shape android:shape="rectangle">
+            <corners
+                android:topLeftRadius="25dp"
+                android:topRightRadius="25dp"
+                android:bottomLeftRadius="40dp"
+                android:bottomRightRadius="60dp" />
+            <gradient
+                android:angle="300"
+                android:startColor="#42FFFFFF"
+                android:centerColor="#12FFFFFF"
                 android:endColor="#00FFFFFF" />
         </shape>
     </item>

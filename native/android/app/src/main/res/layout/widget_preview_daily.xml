@@ -6,8 +6,14 @@
     android:orientation="vertical"
     android:padding="14dp">
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="20 Disember" android:textColor="#FFFFFF"
-        android:textSize="18sp" android:textStyle="bold" />
+        android:text="AHAD" android:textColor="#E0EAFF"
+        android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.08" />
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="10 Rejab 1448H" android:textColor="#FFC94D" android:textSize="13sp" />
+        android:text="20 Disember" android:textColor="#FFFFFF"
+        android:textSize="18sp" android:textStyle="bold"
+        android:shadowColor="#66000000" android:shadowRadius="4" android:shadowDy="1" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="10 Rejab 1448H" android:textColor="#FFC94D"
+        android:textSize="12sp" android:textStyle="bold"
+        android:shadowColor="#66000000" android:shadowRadius="3" android:shadowDy="1" />
 </LinearLayout>

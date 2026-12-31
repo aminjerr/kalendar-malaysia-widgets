@@ -1,9 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:angle="315"
-        android:startColor="#F2FBF5"
-        android:endColor="#E0F4E8" />
-    <stroke android:width="1dp" android:color="#BCE0CA" />
-    <corners android:radius="24dp" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Ultra-clear light Liquid Glass with subtle mint whisper tint -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="26dp" />
+            <gradient
+                android:angle="315"
+                android:startColor="#54F2FFF7"
+                android:centerColor="#28E2FBF0"
+                android:endColor="#3AC4EED8" />
+            <stroke
+                android:width="1dp"
+                android:color="#B8FFFFFF" />
+        </shape>
+    </item>
+    <!-- Inner subtle bevel rim -->
+    <item
+        android:top="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="25dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#48FFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:endColor="#20E8FFF0" />
+            <stroke
+                android:width="0.75dp"
+                android:color="#380E4229" />
+        </shape>
+    </item>
+    <!-- Top specular highlight sheen -->
+    <item android:bottom="56dp" android:right="18dp">
+        <shape android:shape="rectangle">
+            <corners
+                android:topLeftRadius="25dp"
+                android:topRightRadius="25dp"
+                android:bottomLeftRadius="40dp"
+                android:bottomRightRadius="60dp" />
+            <gradient
+                android:angle="300"
+                android:startColor="#5CFFFFFF"
+                android:centerColor="#1AFFFFFF"
+                android:endColor="#00FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

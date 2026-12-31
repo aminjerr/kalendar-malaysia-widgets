@@ -1,8 +1,8 @@
 /* KALENDAR MALAYSIA service worker
-   Versi app: 1.2.0
+   Versi app: 1.2.1
    Naikkan VERSION setiap kali index.html dikemas kini. */
 
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const CACHE_PREFIX = 'kalendar-malaysia-';
 const CACHE_NAME = CACHE_PREFIX + 'v' + VERSION;
 
