@@ -14,6 +14,40 @@ check(Boolean(pkg.dependencies?.['@capacitor/geolocation']), 'package.json missi
 const installNative = readFileSync('scripts/install-native.mjs', 'utf8');
 check(installNative.includes('ACCESS_COARSE_LOCATION'), 'install-native.mjs missing ACCESS_COARSE_LOCATION');
 check(installNative.includes('ACCESS_FINE_LOCATION'), 'install-native.mjs missing ACCESS_FINE_LOCATION');
+execFileSync('node', ['--check', 'scripts/install-native.mjs']);
+execFileSync('node', ['--check', 'scripts/verify-apk-gps.mjs']);
+
+// Test idempotency of AndroidManifest permission injection against actual Capacitor template
+try {
+  const tplManifest = execFileSync(
+    'tar',
+    ['-xOzf', 'node_modules/@capacitor/cli/assets/android-template.tar.gz', 'app/src/main/AndroidManifest.xml'],
+    { encoding: 'utf8' }
+  );
+  const permLines = [
+    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+    '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+  ];
+  const applyPerms = xml => {
+    let out = xml;
+    for (const perm of permLines) {
+      const name = perm.match(/android:name="([^"]+)"/)[1];
+      if (!out.includes(name)) {
+        out = /\n[ \t]*<application\b/.test(out)
+          ? out.replace(/\n([ \t]*)<application\b/, `\n$1${perm}\n$1<application`)
+          : out.replace('<application', `    ${perm}\n    <application`);
+      }
+    }
+    return out;
+  };
+  const pass1 = applyPerms(tplManifest);
+  const pass2 = applyPerms(pass1);
+  assert.equal(pass1, pass2, 'Manifest permission patching must be idempotent across repeated runs');
+  assert.equal((pass2.match(/android\.permission\.ACCESS_COARSE_LOCATION/g) || []).length, 1);
+  assert.equal((pass2.match(/android\.permission\.ACCESS_FINE_LOCATION/g) || []).length, 1);
+} catch (err) {
+  errs.push(`Template manifest idempotency check failed: ${err.message}`);
+}
 
 const pluginKt = readFileSync('native/android/app/src/main/java/my/kalendarmalaysia/app/KalendarWidgetPlugin.kt', 'utf8');
 for (const sym of [
@@ -57,6 +91,11 @@ for (const file of ['pwa-source/index.html', 'www/index.html']) {
   ]) {
     check(html.includes(sym), `${file} missing ${sym}`);
   }
+}
+
+const wwwHtml = readFileSync('www/index.html', 'utf8');
+for (const bridgeSym of ['id="km-widget-bridge"', '_kmDetectNativeGps', 'Plugins.Geolocation']) {
+  check(wwwHtml.includes(bridgeSym), `www/index.html missing injected widget-bridge symbol: ${bridgeSym}`);
 }
 
 // Functional VM test of KM_STATES + KM_ZONES + kmMatchNearestZone extracted from pwa-source/index.html

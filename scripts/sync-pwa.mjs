@@ -31,8 +31,8 @@ html = html.replace(
   ''
 );
 
-if (!html.includes('KMWidgetBridge')) {
-  html = html.replace('</body>', `<script>\n${bridge}\n</script>\n</body>`);
+if (!html.includes('id="km-widget-bridge"')) {
+  html = html.replace('</body>', `<script id="km-widget-bridge">\n${bridge}\n</script>\n</body>`);
 }
 writeFileSync(join(www, 'index.html'), html);
 console.log(`www/ ready from ${src} (bridge injected, SW disabled, external analytics stripped).`);

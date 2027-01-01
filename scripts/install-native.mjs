@@ -47,7 +47,9 @@ if (existsSync('android')) {
   for (const perm of permissions) {
     const nameMatch = perm.match(/android:name="([^"]+)"/)[1];
     patchOnce(manifest, nameMatch,
-      s => s.replace('<application', `    ${perm}\n    <application`),
+      s => /\n[ \t]*<application\b/.test(s)
+        ? s.replace(/\n([ \t]*)<application\b/, `\n$1${perm}\n$1<application`)
+        : s.replace('<application', `    ${perm}\n    <application`),
       `AndroidManifest permission ${nameMatch}`);
   }
   const receivers = read('native/android/AndroidManifest.snippet.xml')
