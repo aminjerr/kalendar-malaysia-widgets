@@ -1317,6 +1317,6 @@ class WidgetSettingsActivity : Activity() {
     }
 
     companion object {
-        const val PWA_URL = "https://aminjerr.github.io/kalendar-malaysia-widgets/"
+        const val PWA_URL = "https://aminjerr.github.io/Calendar/"
     }
 }
