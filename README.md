@@ -1,77 +1,84 @@
-# KALENDAR MALAYSIA — Standalone Android App & Native Widgets
+# KALENDAR MALAYSIA — Companion Widget Android
 
-Standalone Android application (`my.kalendarmalaysia.app`, **APK v1.3.0**) built with **Capacitor 6**, **Kotlin**, **Jetpack Glance**, **DataStore**, **WorkManager**, and **AlarmManager**, bundling **KALENDAR MALAYSIA v1.2.1** for offline-first use.
+![Versi](https://img.shields.io/badge/versi-v1.3.1-0B2A6B)
+![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-34A853)
+![Release Terkini](https://img.shields.io/github/v/release/aminjerr/kalendar-malaysia-widgets?label=release%20terkini)
 
-The original web app (`Calendar`) remains the primary source of truth for UI, Malaysian public/state/school holidays, Hijri date, and JAKIM e-Solat prayer times.
+**PWA KALENDAR MALAYSIA** ialah aplikasi utama. **APK Android (`my.kalendarmalaysia.app`, v1.3.1)** pula ialah **aplikasi companion khas untuk widget skrin utama Android** — pasang APK ini hanya jika anda mahu menggunakan widget pada home screen.
 
-## What Is Included
+[Muat Turun Release Terkini](https://github.com/aminjerr/kalendar-malaysia-widgets/releases/latest)
 
-- **Bundled Web App (v1.2.1)** in `pwa-source/` with branding icons; external analytics beacon and service worker are stripped/disabled in the native APK copy only.
-- **iOS Modern Glass App Theme (`data-style="ios"`)**:
-  - Default **iOS (Kaca Moden)** theme supporting both **Light** and **Dark OLED** modes with frosted translucent navigation bar, floating glass bottom tab bar, elevated rounded cards, segmented controls, and bottom sheets with grabber handles.
-  - Switchable anytime between **iOS (Kaca Moden)** and **Klasik** in **Settings → Paparan → Gaya antara muka**.
-- **Fullscreen Native-Feel Mobile Layout**:
-  - Fixed viewport (`100dvh × 100vw`) with no outer vertical/horizontal page scrolling, internal panel tab switching, smooth hidden-scrollbar internal scrolling where needed, and disabled unnecessary text selection (form inputs remain editable).
-- **In-App Live 4-Widget Preview (`Widget` view)**:
-  - Interactive live preview of all 4 Android home screen widgets using real calendar and JAKIM zone data, with **Auto / Cerah / Gelap** glass modes, **Luas / Padat (2×2 phone grid)** sizing (defaults to **Padat** on phones), 4 test wallpapers, and wallpaper-aware contrast.
-- **4 Native Jetpack Glance Widgets — Ultra-Clear Liquid Glass** (supporting Light & Dark themes, compact scaling, and resizable down to **110×110dp**):
-  1. **Kalendar Harian (Daily Calendar)** — Gregorian & Hijri date, holiday/school badge, today's events.
-  2. **Waktu Solat (Prayer Times)** — Current prayer, next prayer highlight, all 5 daily prayers, countdown, and sync timestamp.
-  3. **Kalendar Bulanan (Monthly Calendar)** — Full month grid, today highlight, holiday/event markers, and monthly holiday count.
-  4. **Cuti Akan Datang (Upcoming Holidays)** — Next public/state holiday, remaining days, and additional upcoming holidays.
-  - *Note:* Android launchers do not support real-time backdrop blur behind `Glance AppWidget` / `RemoteViews`, so native widgets use layered translucent XML drawables with diagonal specular sheen and hairline rims matching the in-app preview.
-- **Native Prayer-Time Notifications (`AlarmManager`)**:
-  - Uses the shared `DataStore` 14-day JAKIM prayer snapshot (consistent with app and widgets).
-  - Individual toggles for Subuh, Zohor, Asar, Maghrib, and Isyak driven directly from the app's Settings screen.
-  - Bounded 7-day scheduling with deterministic request codes (no duplicate alarms).
-  - Reschedules automatically on app sync, JAKIM refresh, device reboot, app update, clock change, and timezone change (`BootReceiver`).
-  - Uses exact alarms when permitted on Android 12+, with safe inexact fallback.
-- **Offline-First & Background Sync**:
-  - App launches directly from bundled `www/` with no browser required.
-  - `WorkManager` refreshes JAKIM e-Solat every 6 hours when connected, updates all 4 widgets, and reschedules prayer alarms without overwriting valid cached data on failure.
-- **Native Shell Polish**:
-  - System bars matching KALENDAR MALAYSIA branding, `kalendar://` deep links from widgets and notifications, hardware back button handling, and external URL opening in the system browser.
+## Senibina Aplikasi
 
-## Versioning
+- **PWA (Aplikasi Utama):** Paparan penuh kalendar Malaysia (cuti persekutuan, negeri, sekolah, Islam, budaya & peribadi), tarikh Hijri, agenda, dan waktu solat JAKIM e-Solat.
+- **APK Companion (Widget Android):** Menyediakan 5 widget **Jetpack Glance** bergaya *Liquid Glass*, skrin **Tetapan Widget** native (`kalendarwidget://settings`), pilihan **Negeri & Zon JAKIM** kendiri, kemas kini latar belakang (`WorkManager` setiap 6 jam), serta notifikasi waktu solat (`AlarmManager`).
 
-- **Android APK (`package.json` → `versionName`)**: **`1.3.0`**
-- **Bundled Web App (`pwa-source/index.html` → `KM_META.version`)**: **`1.2.1`** (data updated `2026-12-21`)
-- **Android `versionCode`**: incremented automatically on each GitHub Actions build via `APP_VERSION_CODE: ${{ github.run_number }}`.
+## 5 Widget Skrin Utama
 
-## Web Preview
+1. **Kalendar Harian** — Tarikh Masihi & Hijri, status cuti/sekolah, dan acara hari ini.
+2. **Waktu Solat** — Waktu semasa, waktu seterusnya, 5 waktu fardu harian, dan baki masa.
+3. **Kalendar Bulanan** — Grid bulanan ringkas, penanda hari ini, cuti, dan bilangan cuti bulan semasa.
+4. **Cuti Akan Datang** — Cuti umum/negeri seterusnya, kiraan hari, dan senarai ringkas cuti berikutnya.
+5. **Perancang Harian** — Ringkasan acara dan perancangan harian terus di skrin utama.
 
-```bash
-npm install
-npm run build
-npm run dev
-```
+## Cara Muat Turun & Pasang APK
 
-Runs the Express static server (`server.js`) serving synced `www/` on port `3000`.
+1. Buka halaman **[Release Terkini](https://github.com/aminjerr/kalendar-malaysia-widgets/releases/latest)**.
+2. Muat turun fail APK terkini (`KALENDAR-MALAYSIA-android-v*-debug.apk`, atau `-release.apk` jika tersedia).
+3. Buka fail APK pada telefon Android (Android 8.0 / API 26 ke atas) dan benarkan pemasangan daripada sumber tidak dikenali jika diminta.
+4. Semak icon dalam dialog pemasangan — ia sepatutnya memaparkan **icon kalendar biru gelap (#0B2A6B)** yang sama seperti PWA.
 
-## Automated Build (GitHub Actions)
+## Cara Tambah Widget pada Home Screen
 
-The workflow `.github/workflows/build-android.yml` builds the Android APK without needing Android Studio locally:
+- **Melalui aplikasi companion:** Buka **KALENDAR MALAYSIA → Tetapan Widget**, kemudian tekan **Tambah Widget** (menggunakan `requestPinAppWidget` jika disokong oleh launcher).
+- **Secara manual:** Tekan lama ruang kosong pada skrin utama → **Widgets** → cari **KALENDAR MALAYSIA** → seret widget pilihan ke skrin utama. Semua widget boleh diubah saiz sehingga **110×110dp**.
 
-1. Push to `main` (or run **Actions → Build Android APK → Run workflow**).
-2. The workflow validates the sample widget snapshot, syncs `pwa-source/` into `www/`, adds the Android platform, installs native widgets/notifications/icons, runs `npx cap sync android`, and compiles:
-   - **Debug APK**: always uploaded as artifact `kalendar-malaysia-debug-apk`.
-   - **Signed Release APK**: built and uploaded as `kalendar-malaysia-release-apk` when all signing secrets are configured.
-3. Tagging `android-v*` (e.g., `android-v1.3.0`) creates/updates a GitHub Release with the built APK(s) attached.
+## Cara Tukar Mod Kaca & Lokasi Widget
 
-### Release Signing Secrets (Optional)
+Mod kaca sebenar untuk widget skrin utama dikawal terus dalam **Tetapan Widget** aplikasi companion (bukan dari pratonton PWA):
 
-Add these in **GitHub → Settings → Secrets and variables → Actions** to produce a signed release APK (never commit keystores or passwords):
+1. Buka aplikasi companion **KALENDAR MALAYSIA** (atau tekan **Buka tetapan widget** dari halaman Widget dalam PWA).
+2. Di bawah **Mod kaca**, pilih:
+   - **Auto** *(default)* — mengikut mod gelap/cerah telefon secara automatik.
+   - **Cerah** — latar kaca cerah dengan teks gelap.
+   - **Gelap** — latar kaca gelap dengan teks cerah.
+3. Pilih **Negeri** dan **Zon JAKIM** yang anda mahu untuk waktu solat dan cuti negeri.
+4. Semua widget yang sudah dipasang akan dikemas kini serta-merta tanpa perlu memasang semula.
 
-| Secret | Description |
-| :--- | :--- |
-| `KEYSTORE_BASE64` | Base64-encoded `.jks` / `.keystore` file |
-| `KEYSTORE_PASSWORD` | Keystore password |
-| `KEY_ALIAS` | Key alias inside the keystore |
-| `KEY_PASSWORD` | Private key password |
+> **Nota:** Tetapan `Mod kaca` disimpan dalam `SharedPreferences` (`glass_mode`: `auto`, `cerah`, `gelap`).
 
-## Local Build Instructions
+## Changelog
 
-Requires **Node.js 22+**, **JDK 17**, and **Android SDK (API 26+)**.
+### v1.3.1
+- **Icon APK sepadan dengan PWA:** Menukar master icon APK (`native/android/assets/icon-source.png`) daripada icon PWA `icon-512.png` (`#0B2A6B`), membuang vector default template Capacitor (**X biru** dengan latar putih), dan menjana semula semua `ic_launcher`, `ic_launcher_round`, dan `ic_launcher_foreground` adaptive icon mengikut *safe zone* semua density mipmap.
+- **Pengesahan icon dalam CI:** Menambah semakan automatik dalam `.github/workflows/build-android.yml` yang menggagalkan build jika XML icon default template wujud dalam APK.
+- **Companion Tetapan Widget & Mod kaca:** Menambah skrin native `WidgetSettingsActivity` (`kalendarwidget://settings`) dengan pilihan **Auto / Cerah / Gelap** (`glass_mode`), pemilih **Negeri / Zon JAKIM** kendiri, butang **Tambah Widget**, dan kemas kini serentak semua 5 widget Glance.
+
+### v1.3.0
+- Keluaran asas Android `my.kalendarmalaysia.app` dengan integrasi Capacitor 6, widget Jetpack Glance, `DataStore`, `WorkManager`, dan notifikasi solat `AlarmManager`.
+
+## Troubleshooting
+
+- **Dialog install masih tunjuk icon X biru:** Fail yang dibuka berkemungkinan APK lama. Padam fail APK lama dalam folder **Downloads**, muat turun semula daripada **[Release Terkini](https://github.com/aminjerr/kalendar-malaysia-widgets/releases/latest)**, kemudian pasang semula.
+- **Home screen masih tunjuk icon lama selepas kemas kini:** Nyahpasang (uninstall) aplikasi companion sedia ada, kemudian lakukan pemasangan baharu (fresh install) menggunakan APK terkini.
+- **Widget tidak bertukar mod selepas tukar tetapan:** Pastikan anda menukar **Mod kaca** dalam skrin **Tetapan Widget** aplikasi companion (bukan hanya pada pratonton mod dalam PWA).
+
+## Versi
+
+- **Android APK (`package.json` → `versionName`):** `1.3.1`
+- **Data Web Bundled (`pwa-source/index.html` → `KM_META.version`):** `1.2.1`
+- **Android `versionCode`:** Dinaikkan secara automatik oleh GitHub Actions (`APP_VERSION_CODE: ${{ github.run_number }}`), atau dijana secara tempatan oleh `scripts/install-native.mjs`.
+
+## Build & Release Automatik (GitHub Actions)
+
+Workflow `.github/workflows/build-android.yml` berjalan apabila:
+- Push ke branch `main` (menghasilkan artifact `kalendar-malaysia-debug-apk`, dan `kalendar-malaysia-release-apk` jika secrets signing dikonfigurasi).
+- Push tag berformat `android-v*` (contoh: `android-v1.3.1`) — membina APK, mengesahkan icon launcher di dalam APK, dan melampirkan asset `KALENDAR-MALAYSIA-${TAG}-debug.apk` (serta `-release.apk` jika ada) pada GitHub Release.
+- Jalan manual melalui **Actions → Build Android APK → Run workflow**.
+
+### Build Tempatan
+
+Memerlukan **Node.js 22+**, **JDK 17**, dan **Android SDK (API 26+)**.
 
 ```bash
 npm install
@@ -83,21 +90,4 @@ npx cap sync android
 cd android && ./gradlew assembleDebug
 ```
 
-Debug APK output: `android/app/build/outputs/apk/debug/app-debug.apk`.
-
-To update the bundled web app later, copy the latest files from `aminjerr/Calendar` (`index.html`, `manifest.json`, `sw.js`, and `*.png`) into `pwa-source/` and re-run `node scripts/sync-pwa.mjs pwa-source`.
-
-## Installation on Android
-
-1. Download the APK artifact from GitHub Actions (or GitHub Releases).
-2. Open the APK on your Android device (Android 8.0 / API 26 or newer) and allow installation from unknown sources if prompted.
-3. Open **KALENDAR MALAYSIA** once, choose your state and JAKIM zone, and optionally enable prayer reminders.
-4. Long-press your Home Screen → **Widgets** → add any of the 4 KALENDAR MALAYSIA widgets (resizable down to **110×110dp**).
-
-## Verification Status & Known Limits
-
-- Web build (`npm run build`), Express server syntax (`node --check server.js`), inline JS syntax, widget snapshot validation (`validate:sample`), and Android XML resource parsing all pass.
-- Run the **Build Android APK** GitHub Actions workflow and test on a physical Android device (see `docs/TESTING.md`) before distributing a release.
-- Holiday and school calendar data currently covers **2026–2027** (from `aminjerr/Calendar` v1.2.1).
-- Exact alarm timing on Android 12+ depends on the system "Alarms & reminders" permission; otherwise reminders use approximate Doze-friendly alarms.
-- iOS (`native/ios/`) still requires a Mac, Xcode, and Apple Developer Program.
+Output debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`.

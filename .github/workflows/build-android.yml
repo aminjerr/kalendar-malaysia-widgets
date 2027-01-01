@@ -125,7 +125,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk "KALENDAR-MALAYSIA-${GITHUB_REF_NAME}-debug.apk"
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "KALENDAR MALAYSIA Android ${GITHUB_REF_NAME#android-}" --notes "Standalone Android app KALENDAR MALAYSIA with 4 Jetpack Glance widgets and native prayer-time notifications."
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "KALENDAR MALAYSIA Android ${GITHUB_REF_NAME#android-}" --notes "Companion Android app KALENDAR MALAYSIA dengan 5 widget Jetpack Glance, Tetapan Mod kaca native (Auto/Cerah/Gelap), pilihan Negeri/Zon JAKIM, dan icon launcher yang kini sepadan dengan icon PWA."
           gh release upload "$GITHUB_REF_NAME" "KALENDAR-MALAYSIA-${GITHUB_REF_NAME}-debug.apk" --clobber
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk "KALENDAR-MALAYSIA-${GITHUB_REF_NAME}-release.apk"
