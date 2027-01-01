@@ -15,8 +15,10 @@ import com.getcapacitor.annotation.PermissionCallback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import my.kalendarmalaysia.app.azan.AzanSettingsStore
 import my.kalendarmalaysia.app.widget.GlassModeStore
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
+import my.kalendarmalaysia.app.widget.WidgetLocationStore
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
 import my.kalendarmalaysia.app.widget.WidgetRepository
 
@@ -178,6 +180,71 @@ class KalendarWidgetPlugin : Plugin() {
         } catch (e: Exception) {
             call.reject("could not open url: ${e.message}")
         }
+    }
+
+    @PluginMethod
+    fun openWidgetSettings(call: PluginCall) {
+        val section = call.getString("section")?.trim()
+        try {
+            val intent = Intent(context, WidgetSettingsActivity::class.java).apply {
+                if (!section.isNullOrBlank()) {
+                    putExtra(WidgetSettingsActivity.EXTRA_SCROLL_TO, section)
+                }
+            }
+            val act = activity
+            if (act != null) {
+                act.startActivity(intent)
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            }
+            call.resolve(JSObject().put("ok", true))
+        } catch (e: Exception) {
+            call.reject("openWidgetSettings failed: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun getNativeSettings(call: PluginCall) {
+        val missing = AzanSettingsStore.missingPermissionsSummary(context)
+        val missingArr = org.json.JSONArray()
+        missing.forEach { missingArr.put(it) }
+        call.resolve(
+            JSObject()
+                .put("stateCode", WidgetLocationStore.readState(context))
+                .put("zoneCode", WidgetLocationStore.readZone(context))
+                .put("glassMode", GlassModeStore.read(context))
+                .put("glassDark", GlassModeStore.resolveIsDark(context))
+                .put("azanEnabled", AzanSettingsStore.isEnabled(context))
+                .put("azanSoundMode", AzanSettingsStore.getSoundMode(context))
+                .put("azanDisplayMode", AzanSettingsStore.getDisplayMode(context))
+                .put("azanNextLabel", AzanSettingsStore.getNextScheduledLabel(context) ?: JSONObject_NIL)
+                .put("missingPermissionsCount", missing.size)
+                .put("missingPermissions", missingArr)
+                .put("audioSummary", AzanSettingsStore.audioStatusSummary(context))
+        )
+    }
+
+    @PluginMethod
+    fun setLocation(call: PluginCall) {
+        val stateCode = call.getString("stateCode")?.trim()
+        val zoneCode = call.getString("zoneCode")?.trim()
+        if (stateCode.isNullOrBlank() || zoneCode.isNullOrBlank()) {
+            call.reject("stateCode and zoneCode are required")
+            return
+        }
+        WidgetLocationStore.write(context, stateCode, zoneCode)
+        WidgetRefreshManager.triggerImmediateRefresh(context)
+        CoroutineScope(Dispatchers.IO).launch {
+            WidgetRefreshManager.updateAll(context)
+            PrayerNotificationScheduler.reschedule(context)
+        }
+        call.resolve(
+            JSObject()
+                .put("ok", true)
+                .put("stateCode", WidgetLocationStore.readState(context))
+                .put("zoneCode", WidgetLocationStore.readZone(context))
+        )
     }
 
     companion object {

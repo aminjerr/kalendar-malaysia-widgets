@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: 'my.kalendarmalaysia.app',
   appName: 'KALENDAR MALAYSIA',
   webDir: 'www',
-  backgroundColor: '#0b2a6b',
+  backgroundColor: '#121214',
   android: {
     // Widget deep links use the kalendar:// scheme; the WebView itself
     // stays on the bundled www copy so the app works fully offline.

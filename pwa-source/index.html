@@ -465,6 +465,12 @@ main{padding-top:14px}
 .settings-section{border:1px solid var(--line);border-radius:16px;padding:14px 14px 4px;margin:0 0 14px}
 .settings-section>h3{margin:0 0 4px;font-size:.92rem}
 .settings-section .section-note{margin:0 0 12px}
+#view-settings .settings-body{padding:0;overflow:visible}
+#view-settings .settings-section{background:var(--card);box-shadow:var(--shadow);padding-bottom:14px}
+.native-setting-grid{display:grid;gap:8px;margin-top:8px}
+.native-setting-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:11px 13px;border-radius:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:.87rem}
+.native-setting-btn small{display:block;font-weight:400;color:var(--muted);font-size:.76rem;margin-top:2px;line-height:1.35}
+.native-setting-arrow{color:var(--muted);font-size:1.1rem;flex:0 0 auto}
 .settings-summary{background:var(--bg);border:1px solid var(--line);border-radius:13px;
   padding:10px 12px;font-size:.86rem;line-height:1.5;margin-bottom:12px}
 .notify-status{font-size:.84rem;line-height:1.5;border-radius:13px;padding:10px 12px;margin:0 0 10px;
@@ -1945,7 +1951,29 @@ main{padding-bottom:calc(108px + var(--safe-b))!important;touch-action:pan-y}
 <aside id="drawerRight" class="drawer drawer-right" aria-label="Tetapan">
   <div class="drawer-head"><b data-i18n="settings">Tetapan</b>
     <button class="icon-btn drawer-close" data-close aria-label="Tutup">✕</button></div>
-  <div class="settings-body">
+  <div class="settings-body" id="settingsBody">
+    <section class="settings-section" id="nativeAndroidSection" aria-labelledby="setNativeTitle" hidden>
+      <h3 id="setNativeTitle">Widget, Azan &amp; Kebenaran Android</h3>
+      <p class="muted small section-note" id="nativeSettingsSummary">Tetapan penuh widget skrin utama, notifikasi azan dan kebenaran sistem.</p>
+      <div class="native-setting-grid">
+        <button type="button" class="native-setting-btn" data-native-settings="appearance">
+          <span><b>Paparan Widget Global</b><small id="nativeGlassSub">Mod kaca Auto / Cerah / Gelap, warna &amp; kelegapan widget</small></span>
+          <span class="native-setting-arrow">›</span>
+        </button>
+        <button type="button" class="native-setting-btn" data-native-settings="azan">
+          <span><b>Notifikasi Azan &amp; Kebenaran</b><small id="nativeAzanSub">Urus panggilan azan, bunyi azan, skrin penuh &amp; alarm tepat</small></span>
+          <span class="native-setting-arrow">›</span>
+        </button>
+        <button type="button" class="native-setting-btn" data-native-settings="add_widget">
+          <span><b>Tambah Widget ke Skrin Utama</b><small>Pin widget Kalendar Harian, Waktu Solat, Bulanan, Cuti &amp; Perancang</small></span>
+          <span class="native-setting-arrow">›</span>
+        </button>
+        <button type="button" class="native-setting-btn" data-native-settings="licenses">
+          <span><b>Lesen Audio &amp; Tentang</b><small id="nativeAudioSub">Kredit audio Wikimedia Commons (CC0 / CC BY 3.0) &amp; maklumat</small></span>
+          <span class="native-setting-arrow">›</span>
+        </button>
+      </div>
+    </section>
     <section class="settings-section" aria-labelledby="setLocTitle">
       <h3 id="setLocTitle" data-i18n="setLocation">Lokasi</h3>
       <p class="muted small section-note" data-i18n="setLocationNote">Negeri menentukan cuti umum dan kumpulan sekolah. Zon JAKIM menentukan waktu solat. Kedua-duanya boleh berbeza.</p>
@@ -2235,6 +2263,12 @@ main{padding-bottom:calc(108px + var(--safe-b))!important;touch-action:pan-y}
   <section id="view-more" class="view" hidden>
     <div class="card-head" style="margin:2px 4px 10px"><h2 data-i18n="more">Lagi</h2></div>
     <div class="bento-grid" id="moreBento"></div>
+  </section>
+
+  <!-- SETTINGS (standalone tab view on native APK) -->
+  <section id="view-settings" class="view" hidden>
+    <div class="card-head" style="margin:2px 4px 10px"><h2 data-i18n="settings">Tetapan</h2></div>
+    <div id="settingsPageHost"></div>
   </section>
 </main>
 
@@ -3074,7 +3108,8 @@ async function kmFetchPrayerMonth(zone, year, month, fetchFn) {
   const start = `${year}-${mm}-01`, end = `${year}-${mm}-${String(last).padStart(2,'0')}`;
   const base = KM_PRAYER_PROXY ? KM_PRAYER_PROXY + encodeURIComponent(KM_ESOLAT) : KM_ESOLAT;
   const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const timer = ctl ? setTimeout(() => ctl.abort(), 12000) : null;
+  const isNat = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const timer = ctl ? setTimeout(() => ctl.abort(), isNat ? 6000 : 12000) : null;
   try {
     let res;
     if (KM_PRAYER_PROXY) {
@@ -3524,12 +3559,16 @@ async function loadPrayerMonth(zone, y, m, force) {
   if (!force && prayerMem[key]) return prayerMem[key];
   const cacheKey = `prayer_${zone}_${y}-${String(m+1).padStart(2,'0')}`;
   const cached = store.get(cacheKey, null);
+  if (!force && typeof navigator !== 'undefined' && navigator.onLine === false && cached && cached.days && Object.keys(cached.days).length) {
+    const rec = { ...cached, source: 'cache', error: null };
+    prayerMem[key] = rec; return rec;
+  }
   try {
     const data = await kmFetchPrayerMonth(zone, y, m);
     const rec = { ...data, fetchedAt: new Date().toISOString(), source: 'live', error: null };
     store.set(cacheKey, rec); prayerMem[key] = rec; return rec;
   } catch (err) {
-    if (cached && cached.days) {
+    if (cached && cached.days && Object.keys(cached.days).length) {
       const rec = { ...cached, source: 'cache', error: String(err.message || err) };
       prayerMem[key] = rec; return rec;
     }
@@ -4163,7 +4202,7 @@ function renderMore() {
       </div>
     </button>`).join('');
   $('moreBento').querySelectorAll('[data-open-settings]').forEach(b => {
-    b.onclick = () => openDrawer('right');
+    b.onclick = () => _isNativeApk() ? go('settings') : openDrawer('right');
   });
 }
 async function renderPrayerPage() {
@@ -4621,19 +4660,36 @@ function renderPlanner() {
 
 /* ---------- navigation / drawers ---------- */
 const NAV = [['home','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>'],['calendar','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="15" rx="2"/><path d="M4 11h16M8 4v4M16 4v4"/></svg>'],['agenda','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="5" cy="6" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="18" r="1" fill="currentColor"/></svg>'],['holidays','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4"/><path d="M6 5h11l-2.5 3.5L17 12H6"/></svg>'],['school','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h13v18H6z"/><path d="M6 3v18M10 7h6"/></svg>'],
-  ['prayer','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>'],['ramadan','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="M8.5 6h7l1.7 4v7l-1.7 4h-7L6.8 17V10z"/><path d="M12 10v7M9.5 21h5"/></svg>'],['events','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>'],['planner','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 9.5l1.5 1.5 3-3M8.5 15l1.5 1.5 3-3M15 9.5h2M15 15h2"/></svg>'],['widgets','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/></svg>'],['more','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>']];
+  ['prayer','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>'],['ramadan','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="M8.5 6h7l1.7 4v7l-1.7 4h-7L6.8 17V10z"/><path d="M12 10v7M9.5 21h5"/></svg>'],['events','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>'],['planner','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 9.5l1.5 1.5 3-3M8.5 15l1.5 1.5 3-3M15 9.5h2M15 15h2"/></svg>'],['widgets','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/></svg>'],['more','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'],['settings','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 4.5V7M12 17v2.5M4.5 12H7M17 12h2.5M6.7 6.7l1.8 1.8M15.5 15.5l1.8 1.8M17.3 6.7l-1.8 1.8M8.5 15.5l-1.8 1.8"/></svg>']];
+function _isNativeApk() {
+  return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+}
 function renderNav() {
-  $('navList').innerHTML = NAV.map(([v, icon]) =>
+  const nativeApk = _isNativeApk();
+  const drawerNav = nativeApk ? NAV : NAV.filter(([v]) => v !== 'settings');
+  $('navList').innerHTML = drawerNav.map(([v, icon]) =>
     `<button class="nav-item ${view===v?'on':''}" data-go="${v}" ${view===v?'aria-current="page"':''}><span class="ni">${icon}</span>${t(v)}</button>`).join('');
-  const inMore = ['more','prayer','ramadan','events','planner','widgets'].includes(view);
-  const inCuti = ['holidays','school'].includes(view);
-  const labelOf = v => v === 'holidays' ? (S.lang==='en'?'Holidays':'Cuti') : v === 'home' ? (S.lang==='en'?'Home':'Utama') : t(v);
-  const tabs5 = [NAV[0], NAV[1], NAV[2], NAV[3]];
-  $('bottomNav').innerHTML = tabs5.map(([v, icon]) => {
-    const on = v === 'holidays' ? inCuti : view === v;
-    return `<button class="${on?'on':''}" data-go="${v}" ${on?'aria-current="page"':''}><span class="ni">${icon}</span><span class="nav-label">${labelOf(v)}</span></button>`;
-  }).join('') +
-    `<button data-go="more" class="${inMore?'on':''}" ${inMore?'aria-current="page"':''}><span class="ni"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='4' y='4' width='7' height='7' rx='1.5'/><rect x='13' y='4' width='7' height='7' rx='1.5'/><rect x='4' y='13' width='7' height='7' rx='1.5'/><rect x='13' y='13' width='7' height='7' rx='1.5'/></svg></span><span class="nav-label">${t('more')}</span></button>`;
+  const labelOf = v => v === 'holidays' ? (S.lang==='en'?'Holidays':'Cuti')
+    : v === 'home' ? (S.lang==='en'?'Home':'Utama')
+    : v === 'prayer' ? (S.lang==='en'?'Prayer':'Solat') : t(v);
+  if (nativeApk) {
+    const inMore = ['more','home','agenda','ramadan','events','planner','widgets'].includes(view);
+    const inCuti = ['holidays','school'].includes(view);
+    const tabsNat = [NAV[1], NAV[5], NAV[3], NAV[10], NAV[11]]; // calendar, prayer, holidays, more, settings
+    $('bottomNav').innerHTML = tabsNat.map(([v, icon]) => {
+      const on = v === 'holidays' ? inCuti : v === 'more' ? inMore : view === v;
+      return `<button class="${on?'on':''}" data-go="${v}" ${on?'aria-current="page"':''}><span class="ni">${icon}</span><span class="nav-label">${labelOf(v)}</span></button>`;
+    }).join('');
+  } else {
+    const inMore = ['more','prayer','ramadan','events','planner','widgets'].includes(view);
+    const inCuti = ['holidays','school'].includes(view);
+    const tabs5 = [NAV[0], NAV[1], NAV[2], NAV[3]];
+    $('bottomNav').innerHTML = tabs5.map(([v, icon]) => {
+      const on = v === 'holidays' ? inCuti : view === v;
+      return `<button class="${on?'on':''}" data-go="${v}" ${on?'aria-current="page"':''}><span class="ni">${icon}</span><span class="nav-label">${labelOf(v)}</span></button>`;
+    }).join('') +
+      `<button data-go="more" class="${inMore?'on':''}" ${inMore?'aria-current="page"':''}><span class="ni"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='4' y='4' width='7' height='7' rx='1.5'/><rect x='13' y='4' width='7' height='7' rx='1.5'/><rect x='4' y='13' width='7' height='7' rx='1.5'/><rect x='13' y='13' width='7' height='7' rx='1.5'/></svg></span><span class="nav-label">${t('more')}</span></button>`;
+  }
   $('drawerStateLabel').textContent = `${stateName(S.state)} · ${zoneLabel()}`;
   $('drawerFoot').textContent = `${KM_META.app} v${KM_META.version} · ${t('updated')} ${KM_META.dataUpdated}`;
 }
@@ -4683,7 +4739,16 @@ function wgIsDark() {
   return wgState.wall !== 'sky';
 }
 const WG_APK_DOWNLOAD_URL = 'https://github.com/aminjerr/kalendar-malaysia-widgets/releases/download/android-v1.0.0/MYKALENDAR-android-v1.0.0-widget.apk';
-function openCompanionWidgetSettings() {
+function openCompanionWidgetSettings(section) {
+  const cap = wgNativePlugin();
+  if (_isNativeApk() && cap && typeof cap.openWidgetSettings === 'function') {
+    cap.openWidgetSettings({ section: section || '' }).catch(() => {});
+    return;
+  }
+  if (_isNativeApk()) {
+    window.location.href = 'kalendarwidget://settings';
+    return;
+  }
   const fallbackDelayMs = 1300;
   let leftPage = false;
   const onHide = () => { if (document.hidden) leftPage = true; };
@@ -4941,9 +5006,33 @@ function setPrayerTab(tab) {
     if (!p.hidden) p.scrollTop = 0;
   });
 }
-function go(v, keepDrawer) {
-  if (!NAV.some(([name]) => name === v)) v = 'home';
+function _mountSettingsBody(inTab) {
+  const body = $('settingsBody');
+  if (!body) return;
+  const target = inTab ? $('settingsPageHost') : $('drawerRight');
+  if (target && body.parentElement !== target) target.appendChild(body);
+  const natSec = $('nativeAndroidSection');
+  if (natSec) natSec.hidden = !_isNativeApk();
+}
+function renderSettingsPage() {
+  _mountSettingsBody(true);
+  updateSettingsSummary();
+  updateNotifyStatus();
+  renderSalarySettings();
+  if (typeof window._kmRefreshNativeSettingsCard === 'function') window._kmRefreshNativeSettingsCard();
+}
+window._kmViewStack = window._kmViewStack || [];
+function go(v, keepDrawerOrOpts) {
+  const opts = typeof keepDrawerOrOpts === 'object' && keepDrawerOrOpts !== null
+    ? keepDrawerOrOpts : { keepDrawer: !!keepDrawerOrOpts };
+  const fallbackRoot = _isNativeApk() ? 'calendar' : 'home';
+  if (!NAV.some(([name]) => name === v)) v = fallbackRoot;
+  if (!opts.fromBack && window._kmViewStack[window._kmViewStack.length - 1] !== v) {
+    window._kmViewStack.push(v);
+    if (window._kmViewStack.length > 25) window._kmViewStack.shift();
+  }
   view = v;
+  document.body.dataset.view = v;
   try {
     if (/^https?:$/.test(location.protocol)) {
       const u = new URL(location.href);
@@ -4952,15 +5041,16 @@ function go(v, keepDrawer) {
   } catch (e) {}
   for (const [name] of NAV) {
     const sec = $('view-' + name);
+    if (!sec) continue;
     sec.hidden = name !== v;
     if (!sec.hidden) sec.scrollTop = 0;
   }
   const mEl = $('appMain') || document.querySelector('main');
   if (mEl) mEl.scrollTop = 0;
-  renderNav(); if (!keepDrawer) closeDrawers();
+  renderNav(); if (!opts.keepDrawer) closeDrawers();
   ({ home: renderHome, calendar: renderCalendar, agenda: renderAgenda, holidays: renderHolidays,
      school: renderSchool, prayer: renderPrayerPage, ramadan: renderRamadan, events: renderEvents,
-     planner: renderPlanner, widgets: renderWidgets, more: renderMore })[v]();
+     planner: renderPlanner, widgets: renderWidgets, more: renderMore, settings: renderSettingsPage })[v]();
 }
 
 /* ---------- swipe left/right page navigation ----------
@@ -4968,21 +5058,26 @@ function go(v, keepDrawer) {
    Vertical scrolling, horizontal scrollers (chips/tables), drawers and
    overlays are excluded. Inside the day popup, swipe changes the day. */
 let swipeSuppressClickUntil = 0, swipeIndicatorTimer = null;
-function pageIndex(v) { return NAV.findIndex(([name]) => name === (v || view)); }
+function swipePages() {
+  return _isNativeApk() ? NAV : NAV.filter(([name]) => name !== 'settings');
+}
+function pageIndex(v) { return swipePages().findIndex(([name]) => name === (v || view)); }
 function showSwipeIndicator(index, label, duration) {
   const el = $('swipeIndicator'); if (!el) return;
-  const idx = Math.min(NAV.length - 1, Math.max(0, index == null ? pageIndex() : index));
-  const [name, icon] = NAV[idx];
-  $('swipeLabel').textContent = label || `${t(name)} · ${idx + 1}/${NAV.length}`;
-  $('swipeDots').innerHTML = NAV.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('');
+  const pages = swipePages();
+  const idx = Math.min(pages.length - 1, Math.max(0, index == null ? pageIndex() : index));
+  const [name, icon] = pages[idx];
+  $('swipeLabel').textContent = label || `${t(name)} · ${idx + 1}/${pages.length}`;
+  $('swipeDots').innerHTML = pages.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('');
   el.classList.add('show');
   clearTimeout(swipeIndicatorTimer);
   swipeIndicatorTimer = setTimeout(() => el.classList.remove('show'), duration || 1100);
 }
 function navigateBySwipe(dir) {
+  const pages = swipePages();
   const cur = pageIndex(), next = cur + dir;
-  if (next < 0 || next >= NAV.length) { showSwipeIndicator(cur); return false; }
-  go(NAV[next][0]);
+  if (next < 0 || next >= pages.length) { showSwipeIndicator(cur); return false; }
+  go(pages[next][0]);
   const el = $('view-' + view);
   el.classList.remove('slide-from-right', 'slide-from-left', 'swipe-dragging', 'swipe-snap');
   el.style.transform = ''; el.style.opacity = '';
@@ -5046,14 +5141,15 @@ function setupSwipeNavigation() {
       if (card) card.style.transform = `translateX(${g.dx * 0.22}px)`;
       return;
     }
+    const pages = swipePages();
     const cur = pageIndex();
-    const atEdge = (g.dx > 0 && cur === 0) || (g.dx < 0 && cur === NAV.length - 1);
+    const atEdge = (g.dx > 0 && cur === 0) || (g.dx < 0 && cur === pages.length - 1);
     const el = $('view-' + view);
     el.classList.add('swipe-dragging'); el.classList.remove('swipe-snap');
     el.style.transform = `translateX(${g.dx * (atEdge ? 0.16 : 0.38)}px)`;
     el.style.opacity = String(Math.max(0.72, 1 - Math.abs(g.dx) / 900));
     if (Math.abs(g.dx) > 28) {
-      const target = Math.min(NAV.length - 1, Math.max(0, cur + (g.dx < 0 ? 1 : -1)));
+      const target = Math.min(pages.length - 1, Math.max(0, cur + (g.dx < 0 ? 1 : -1)));
       showSwipeIndicator(target, null, 700);
     }
   }, { passive: false });
@@ -5103,6 +5199,7 @@ function syncDrawerA11y() {
 }
 function openDrawer(side) {
   closeDrawers();
+  if (side === 'right') _mountSettingsBody(false);
   $(side === 'left' ? 'drawerLeft' : 'drawerRight').classList.add('open');
   $('scrim').hidden = false;
   syncDrawerA11y();
@@ -5143,7 +5240,7 @@ function applyLang() {
   $('selLang').value = S.lang; $('selTheme').value = S.theme;
   if ($('selStyle')) $('selStyle').value = S.style === 'classic' ? 'classic' : 'ios';
   $('aboutBox').innerHTML = KM_META.sources.map(([a, b]) => `<div><b>${esc(a)}:</b> ${esc(b)}</div>`).join('') +
-    `<div style="margin-top:6px">${S.lang==='en' ? 'Cookieless visit statistics by Cloudflare Web Analytics to measure app usage.' : 'Statistik kunjungan tanpa cookie oleh Cloudflare Web Analytics untuk kiraan penggunaan app.'}</div>` +
+    (_isNativeApk() ? '' : `<div style="margin-top:6px">${S.lang==='en' ? 'Cookieless visit statistics by Cloudflare Web Analytics to measure app usage.' : 'Statistik kunjungan tanpa cookie oleh Cloudflare Web Analytics untuk kiraan penggunaan app.'}</div>`) +
     `<div style="margin-top:6px">${KM_META.app} v${KM_META.version} · ${t('outsideData')}</div>`;
   updateInstallUI();
   updateSettingsSummary();
@@ -5398,10 +5495,12 @@ async function shareDonate() {
 function init() {
   buildSettings(); applyTheme(); applyLang();
   $('btnMenu').onclick = () => openDrawer('left');
-  $('btnSettings').onclick = () => openDrawer('right');
+  $('btnSettings').onclick = () => _isNativeApk() ? go('settings') : openDrawer('right');
   $('scrim').onclick = closeDrawers;
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeDrawers);
   document.addEventListener('click', e => {
+    const natBtn = e.target.closest('[data-native-settings]');
+    if (natBtn) { openCompanionWidgetSettings(natBtn.dataset.nativeSettings); return; }
     if (e.target.closest('[data-close-day]')) { closeDayPopup(); return; }
     const addDay = e.target.closest('[data-add-event-day]');
     if (addDay) { closeDayPopup(); openEventForm(null, addDay.dataset.addEventDay); return; }
@@ -5409,7 +5508,7 @@ function init() {
     if (goBtn) { go(goBtn.dataset.go); return; }
     if (e.target.closest('[data-open-left]')) { openDrawer('left'); return; }
     if (e.target.closest('[data-open-salary]')) {
-      openDrawer('right');
+      if (_isNativeApk()) { go('settings'); } else { openDrawer('right'); }
       setTimeout(() => $('setSalaryTitle')?.scrollIntoView({ behavior:'smooth', block:'start' }), 80);
       return;
     }
@@ -5482,8 +5581,8 @@ function init() {
   $('selSchoolYear').onchange = renderSchool;
   $('btnPrevPrayerMonth').onclick = () => { prayerCursor.m--; if (prayerCursor.m < 0) { prayerCursor.m = 11; prayerCursor.y--; } renderPrayerPage(); };
   $('btnNextPrayerMonth').onclick = () => { prayerCursor.m++; if (prayerCursor.m > 11) { prayerCursor.m = 0; prayerCursor.y++; } renderPrayerPage(); };
-  $('selState').onchange = e => { S.state = e.target.value; saveSettings(); buildSettings(); go(view, true); };
-  $('selZone').onchange = e => { S.zone = e.target.value; saveSettings(); updateSettingsSummary(); go(view, true); };
+  $('selState').onchange = e => { S.state = e.target.value; saveSettings(); buildSettings(); window._kmSyncNativeLocation?.(S.state, S.zone); go(view, { keepDrawer: true, fromBack: true }); };
+  $('selZone').onchange = e => { S.zone = e.target.value; saveSettings(); updateSettingsSummary(); window._kmSyncNativeLocation?.(S.state, S.zone); go(view, { keepDrawer: true, fromBack: true }); };
   $('selLang').onchange = e => { S.lang = e.target.value; saveSettings(); buildSettings(); applyLang(); go(view, true); };
   $('selTheme').onchange = e => { S.theme = e.target.value; saveSettings(); applyTheme(); };
   if ($('selStyle')) $('selStyle').onchange = e => { S.style = e.target.value; saveSettings(); applyTheme(); };
@@ -5517,7 +5616,7 @@ function init() {
         if (d < bestD) { bestD = d; best = z; }
       }
       if (best && confirm(t('gpsConfirm')(best[0], best[2]))) {
-        S.zone = best[0]; saveSettings(); buildSettings(); go(view);
+        S.zone = best[0]; saveSettings(); buildSettings(); window._kmSyncNativeLocation?.(S.state, S.zone); go(view, { keepDrawer: true, fromBack: true });
       }
     }, () => toast(t('gpsFail')), { timeout: 10000 });
   };
@@ -5672,12 +5771,13 @@ function init() {
   window.addEventListener('resize', syncDrawerA11y);
   syncDrawerA11y();
   setupSwipeNavigation();
-  let initialView = 'home';
+  let initialView = _isNativeApk() ? 'calendar' : 'home';
   try {
     const qv = new URLSearchParams(location.search).get('view');
     if (qv && NAV.some(([name]) => name === qv)) initialView = qv;
   } catch (e) {}
-  go(initialView);
+  window._kmViewStack = [initialView];
+  go(initialView, { fromBack: true });
   if (!S.swipeHintSeen) setTimeout(() => {
     if (!S.swipeHintSeen && $('installBanner').hidden)
       showSwipeIndicator(pageIndex(), `👈 ${t('swipeHint')} 👉`, 2800);

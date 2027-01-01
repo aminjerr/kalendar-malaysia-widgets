@@ -20,10 +20,11 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.WindowCompat
+import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import my.kalendarmalaysia.app.WidgetSettingsActivity
+import my.kalendarmalaysia.app.MainActivity
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetAppearanceStore
 import my.kalendarmalaysia.app.widget.WidgetLocationStore
@@ -86,11 +87,12 @@ class AzanOnboardingActivity : Activity() {
             if (stroke != null) setStroke(dp(1).coerceAtLeast(1), stroke)
         }
 
-    private fun finishToSettings() {
+    private fun finishToApp() {
         CoroutineScope(Dispatchers.IO).launch {
             PrayerNotificationScheduler.reschedule(this@AzanOnboardingActivity)
         }
-        startActivity(Intent(this, WidgetSettingsActivity::class.java).apply {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("kalendar://calendar"), this, MainActivity::class.java).apply {
+            setPackage(packageName)
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         })
         finish()
@@ -138,8 +140,8 @@ class AzanOnboardingActivity : Activity() {
     }
 
     private fun renderChoiceStep(root: LinearLayout) {
-        root.addView(titleText("Bagaimana anda mahu guna app ini?"))
-        root.addView(subtitleText("Pilih kegunaan utama companion Android ini. Anda boleh ubah semula bila-bila masa dalam Tetapan Widget."))
+        root.addView(titleText("Selamat Datang ke KALENDAR MALAYSIA"))
+        root.addView(subtitleText("Pilih cara notifikasi waktu solat dan widget. Anda boleh ubah semula bila-bila masa dalam tab Tetapan."))
 
         val azanCard = makeCard().apply {
             addView(TextView(this@AzanOnboardingActivity).apply {
@@ -177,7 +179,7 @@ class AzanOnboardingActivity : Activity() {
             })
             addView(secondaryButton("Pilih Widget sahaja") {
                 AzanSettingsStore.markWidgetOnlyChosen(this@AzanOnboardingActivity)
-                finishToSettings()
+                finishToApp()
             })
         }
         root.addView(widgetCard, cardLp())
@@ -241,7 +243,7 @@ class AzanOnboardingActivity : Activity() {
 
         root.addView(secondaryButton("Langkau dulu") {
             AzanSettingsStore.markOnboardingSkipped(this)
-            finishToSettings()
+            finishToApp()
         }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
         ).apply { topMargin = dp(8) })
@@ -353,8 +355,8 @@ class AzanOnboardingActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
         ).apply { topMargin = dp(6) })
 
-        root.addView(secondaryButton("Langkau ujian & buka Tetapan Widget") {
-            finishToSettings()
+        root.addView(secondaryButton("Terus ke Kalendar") {
+            finishToApp()
         }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
         ).apply { topMargin = dp(10) })

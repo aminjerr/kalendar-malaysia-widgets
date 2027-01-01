@@ -5,6 +5,13 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const WWW_DIR = path.join(__dirname, 'www');
+const DOWNLOADS_DIR = path.join(__dirname, 'downloads');
+
+app.use('/downloads', express.static(DOWNLOADS_DIR, {
+  setHeaders(res, filePath) {
+    res.setHeader('Content-Disposition', `attachment; filename="${path.basename(filePath)}"`);
+  },
+}));
 
 app.use(express.static(WWW_DIR, {
   index: 'index.html',

@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -15,6 +16,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import my.kalendarmalaysia.app.MainActivity
 
 /**
  * Alarm-style full-screen azan popup.
@@ -151,6 +153,32 @@ class AzanPopupActivity : Activity() {
         root.addView(stopBtn, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(64)
         ))
+
+        val prayerBtn = Button(this).apply {
+            text = "Lihat Waktu Solat"
+            isAllCaps = false
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#D0DEF7"))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpf(24f)
+                setColor(Color.parseColor("#1A2E57"))
+            }
+            setOnClickListener {
+                AzanPlaybackService.stopAzan(this@AzanPopupActivity)
+                startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse("kalendar://prayer"), this@AzanPopupActivity, MainActivity::class.java).apply {
+                        setPackage(packageName)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    }
+                )
+                finish()
+            }
+        }
+        root.addView(prayerBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+        ).apply { topMargin = dp(12) })
 
         setContentView(root)
     }

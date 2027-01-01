@@ -24,6 +24,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import my.kalendarmalaysia.app.MainActivity
 import my.kalendarmalaysia.app.R
 
 /**
@@ -172,6 +173,17 @@ class AzanPlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val prayerTabIntent = Intent(Intent.ACTION_VIEW, Uri.parse("kalendar://prayer"), this, MainActivity::class.java).apply {
+            setPackage(packageName)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val prayerTabPendingIntent = PendingIntent.getActivity(
+            this,
+            9103,
+            prayerTabIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val stopIntent = Intent(this, AzanPlaybackService::class.java).apply {
             action = ACTION_STOP
         }
@@ -202,8 +214,9 @@ class AzanPlaybackService : Service() {
             .setOngoing(true)
             .setAutoCancel(false)
             .setSilent(true) // Zero double sound: audio is played exclusively by MediaPlayer below
-            .setContentIntent(popupPendingIntent)
+            .setContentIntent(if (useFullScreen) popupPendingIntent else prayerTabPendingIntent)
             .addAction(0, "Henti", stopPendingIntent)
+            .addAction(0, "Waktu Solat", prayerTabPendingIntent)
 
         if (useFullScreen) {
             builder.setFullScreenIntent(popupPendingIntent, true)

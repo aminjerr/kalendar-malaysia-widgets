@@ -224,16 +224,132 @@
 
   function openView(url) {
     try {
-      var u = new URL(url);
-      var view = u.searchParams.get('view') ||
-        (u.protocol === 'kalendar:' ? u.hostname || u.pathname.replace(/\//g, '') : '');
+      var view = '';
+      try {
+        var u = new URL(url);
+        view = u.searchParams.get('view') ||
+          (u.protocol === 'kalendar:' ? u.hostname || u.pathname.replace(/\//g, '') : '');
+      } catch (_) {}
+      if (!view && typeof url === 'string') {
+        var m = url.match(/^kalendar:\/\/([a-zA-Z0-9_-]+)/i);
+        if (m) view = m[1];
+      }
       if (['home','calendar','agenda','holidays','school','prayer',
-           'ramadan','events','planner'].indexOf(view) >= 0) go(view);
+           'ramadan','events','planner','widgets','more','settings'].indexOf(view) >= 0) {
+        if (typeof go === 'function') go(view);
+      }
     } catch (e) {}
   }
 
+  function hydratePrayerCacheFromSnapshot(rawJson) {
+    if (!rawJson) return false;
+    try {
+      var snap = JSON.parse(rawJson);
+      var days = snap && Array.isArray(snap.prayerDays) ? snap.prayerDays : [];
+      var zone = (snap && snap.location && snap.location.zoneCode) || (S && S.zone);
+      if (!days.length || !zone) return false;
+      var updatedAt = (snap.status && snap.status.prayerUpdatedAt) || snap.generatedAt || new Date().toISOString();
+      var byMonth = {};
+      days.forEach(function (d) {
+        if (!d || !d.date || !d.fajr || !d.dhuhr || !d.asr || !d.maghrib || !d.isha) return;
+        var ym = d.date.slice(0, 7);
+        if (!byMonth[ym]) byMonth[ym] = {};
+        byMonth[ym][d.date] = {
+          date: d.date,
+          imsak: d.imsak || null,
+          fajr: d.fajr,
+          syuruk: d.syuruk || null,
+          dhuha: d.dhuha || null,
+          dhuhr: d.dhuhr,
+          asr: d.asr,
+          maghrib: d.maghrib,
+          isha: d.isha,
+          hijri: d.hijri || null
+        };
+      });
+      var imported = false;
+      Object.keys(byMonth).forEach(function (ym) {
+        var key = 'prayer_' + zone + '_' + ym;
+        var existing = store.get(key, null);
+        var existingCount = existing && existing.days ? Object.keys(existing.days).length : 0;
+        var newDays = byMonth[ym];
+        var newCount = Object.keys(newDays).length;
+        if (!existing || existing.source !== 'live' || newCount > existingCount) {
+          var mergedDays = Object.assign({}, (existing && existing.days) || {}, newDays);
+          store.set(key, {
+            zone: zone,
+            days: mergedDays,
+            fetchedAt: updatedAt,
+            source: (snap.status && snap.status.prayerSource) || 'cache',
+            error: null
+          });
+          imported = true;
+        }
+      });
+      return imported;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function refreshNativeSettingsCard() {
+    var sec = document.getElementById('nativeAndroidSection');
+    if (sec) sec.hidden = false;
+    var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
+    if (!plugin || typeof plugin.getNativeSettings !== 'function') return Promise.resolve();
+    return plugin.getNativeSettings().then(function (ns) {
+      if (!ns) return;
+      var glassSub = document.getElementById('nativeGlassSub');
+      if (glassSub) {
+        var modeLabel = ns.glassMode === 'cerah' ? 'Mod Cerah'
+          : ns.glassMode === 'gelap' ? 'Mod Gelap'
+          : ns.glassMode === 'tersuai' ? 'Mod Tersuai' : 'Mod Auto (ikut telefon)';
+        glassSub.textContent = modeLabel + ' · Warna, kelegapan & pratonton langsung widget';
+      }
+      var azanSub = document.getElementById('nativeAzanSub');
+      if (azanSub) {
+        if (!ns.azanEnabled) {
+          azanSub.textContent = 'Azan dimatikan · Tekan untuk aktifkan & semak kebenaran';
+        } else if (ns.missingPermissionsCount > 0) {
+          azanSub.textContent = 'Azan aktif · ' + ns.missingPermissionsCount + ' kebenaran perlu perhatian';
+        } else if (ns.azanNextLabel) {
+          azanSub.textContent = 'Azan aktif · ' + ns.azanNextLabel;
+        } else {
+          azanSub.textContent = 'Azan aktif · Kebenaran asas sedia';
+        }
+      }
+      var audioSub = document.getElementById('nativeAudioSub');
+      if (audioSub && ns.audioSummary) {
+        audioSub.textContent = ns.audioSummary;
+      }
+      var changedLoc = false;
+      if (typeof S !== 'undefined' && ns.stateCode && ns.zoneCode) {
+        if (S.state !== ns.stateCode || S.zone !== ns.zoneCode) {
+          S.state = ns.stateCode;
+          S.zone = ns.zoneCode;
+          if (typeof saveSettings === 'function') saveSettings();
+          changedLoc = true;
+        }
+      }
+      if (changedLoc) {
+        if (typeof buildSettings === 'function') buildSettings();
+        if (typeof renderNav === 'function') renderNav();
+        if (typeof go === 'function' && typeof view !== 'undefined') go(view, { keepDrawer: true, fromBack: true });
+      }
+    }).catch(function () {});
+  }
+
+  window._kmRefreshNativeSettingsCard = refreshNativeSettingsCard;
+
   if (isNative()) {
     var plugin = window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
+
+    /* Expose native location writer so WebView zone/state dropdowns update Android widgets & azan alarms too. */
+    window._kmSyncNativeLocation = function (stateCode, zoneCode) {
+      if (plugin && typeof plugin.setLocation === 'function') {
+        plugin.setLocation({ stateCode: stateCode, zoneCode: zoneCode }).catch(function () {});
+      }
+    };
 
     /* Native Android prayer notification bridge (replaces web Notification API
        so reminders fire via AlarmManager even when the app is closed). */
@@ -280,7 +396,10 @@
     }
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) sync('resume');
+      if (!document.hidden) {
+        refreshNativeSettingsCard();
+        sync('resume');
+      }
     });
     window.addEventListener('online', function () { sync('online'); });
 
@@ -298,19 +417,43 @@
     var App = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (App) {
       App.addListener('appUrlOpen', function (e) { openView(e.url); });
-      App.addListener('backButton', function (info) {
+      App.addListener('backButton', function () {
+        var eventOv = document.getElementById('eventOverlay');
+        if (eventOv && !eventOv.hidden && typeof closeEventForm === 'function') {
+          closeEventForm(); return;
+        }
+        var donateOv = document.getElementById('donateOverlay');
+        if (donateOv && !donateOv.hidden && typeof closeDonate === 'function') {
+          closeDonate(); return;
+        }
+        var searchOv = document.getElementById('searchOverlay');
+        if (searchOv && !searchOv.hidden) {
+          searchOv.hidden = true; return;
+        }
+        var dayOv = document.getElementById('dayOverlay');
+        if (dayOv && !dayOv.hidden && typeof closeDayPopup === 'function') {
+          closeDayPopup(); return;
+        }
         var drawer = document.querySelector('.drawer.open, .modal.open, dialog[open]');
         if (drawer) {
+          if (typeof closeDrawers === 'function') { closeDrawers(); return; }
           var closeBtn = drawer.querySelector('[data-close], .close-btn, .drawer-close');
           if (closeBtn) { closeBtn.click(); return; }
         }
-        if (info && info.canGoBack) {
-          window.history.back();
-        } else if (typeof go === 'function' && document.body.dataset.view && document.body.dataset.view !== 'home') {
-          go('home');
-        } else if (App.exitApp) {
-          App.exitApp();
+        var stack = window._kmViewStack;
+        if (Array.isArray(stack) && stack.length > 1 && typeof go === 'function') {
+          stack.pop();
+          var prev = stack[stack.length - 1] || 'calendar';
+          go(prev, { fromBack: true });
+          return;
         }
+        var curView = (document.body && document.body.dataset && document.body.dataset.view) || (typeof view !== 'undefined' ? view : '');
+        if (typeof go === 'function' && curView && curView !== 'calendar') {
+          window._kmViewStack = ['calendar'];
+          go('calendar', { fromBack: true });
+          return;
+        }
+        if (App.exitApp) App.exitApp();
       });
       if (App.getLaunchUrl) {
         App.getLaunchUrl().then(function (r) { if (r && r.url) openView(r.url); })
@@ -330,16 +473,18 @@
       if (androidBtn) androidBtn.hidden = true;
       var manual = document.getElementById('installManual');
       if (manual) manual.hidden = true;
+      var natSec = document.getElementById('nativeAndroidSection');
+      if (natSec) natSec.hidden = false;
 
       var appStatus = document.getElementById('appStatus');
       if (!appStatus) return;
       var en = S && S.lang === 'en';
-      var fallbackVer = (typeof KM_META !== 'undefined' && KM_META.version) ? KM_META.version : '1.2.2';
+      var fallbackVer = (typeof KM_META !== 'undefined' && KM_META.version) ? KM_META.version : '1.3.1';
       var setLabel = function (ver, code) {
         var buildText = code ? ' (Build ' + code + ')' : '';
         appStatus.textContent = en
-          ? 'Installed as a native Android app. KALENDAR MALAYSIA v' + ver + buildText + '.'
-          : 'Dipasang sebagai aplikasi Android natif. KALENDAR MALAYSIA v' + ver + buildText + '.';
+          ? 'Standalone Android app. KALENDAR MALAYSIA v' + ver + buildText + '.'
+          : 'Aplikasi Android standalone. KALENDAR MALAYSIA v' + ver + buildText + '.';
       };
       if (plugin && plugin.getAppInfo) {
         plugin.getAppInfo()
@@ -356,8 +501,24 @@
     };
     applyNativeAppInfo();
 
-    /* First sync after the app has rendered and prayer cache is warm. */
-    setTimeout(function () { sync('immediate'); }, 1200);
+    /* Hydrate cached native location & prayer snapshot (offline resilience), then push fresh snapshot. */
+    Promise.resolve()
+      .then(function () { return refreshNativeSettingsCard(); })
+      .then(function () {
+        if (plugin && typeof plugin.getData === 'function') {
+          return plugin.getData().then(function (res) {
+            if (res && res.json && hydratePrayerCacheFromSnapshot(res.json)) {
+              if (typeof go === 'function' && typeof view !== 'undefined' &&
+                  ['prayer', 'ramadan', 'home', 'widgets'].indexOf(view) >= 0) {
+                go(view, { keepDrawer: true, fromBack: true });
+              }
+            }
+          }).catch(function () {});
+        }
+      })
+      .finally(function () {
+        setTimeout(function () { sync('immediate'); }, 900);
+      });
   }
 
   window.KMWidgetBridge = { buildSnapshot: buildSnapshot, sync: sync,

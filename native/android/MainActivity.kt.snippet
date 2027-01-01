@@ -21,12 +21,6 @@ class MainActivity : BridgeActivity() {
         registerPlugin(KalendarWidgetPlugin::class.java)
         super.onCreate(savedInstanceState)
 
-        if (handleWidgetSettingsIntent(intent)) return
-
-        if (AzanSettingsStore.shouldLaunchOnboarding(this)) {
-            startActivity(Intent(this, AzanOnboardingActivity::class.java))
-        }
-
         // Direct JavascriptInterface bridges
         bridge?.webView?.addJavascriptInterface(GlassModeJsBridge(), "AndroidGlass")
         bridge?.webView?.addJavascriptInterface(SystemBarsJsBridge(), "AndroidSystemBars")
@@ -46,6 +40,11 @@ class MainActivity : BridgeActivity() {
             WidgetRefreshManager.updateAll(this@MainActivity)
             PrayerNotificationScheduler.reschedule(this@MainActivity)
         }
+
+        val handledSettings = handleWidgetSettingsIntent(intent)
+        if (!handledSettings && AzanSettingsStore.shouldLaunchOnboarding(this)) {
+            startActivity(Intent(this, AzanOnboardingActivity::class.java))
+        }
     }
 
     private fun applySystemBars(statusHex: String, navHex: String, isDarkBg: Boolean) {
@@ -61,6 +60,7 @@ class MainActivity : BridgeActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleWidgetSettingsIntent(intent)
     }
 

@@ -151,7 +151,7 @@ class DailyWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 private fun DailyContent(context: Context, data: Snapshot?, theme: ResolvedWidgetTheme) {
-    Shell(context, "home", theme = theme) { p ->
+    Shell(context, "calendar", theme = theme) { p ->
         if (data == null) {
             EmptyState(false, p)
             return@Shell

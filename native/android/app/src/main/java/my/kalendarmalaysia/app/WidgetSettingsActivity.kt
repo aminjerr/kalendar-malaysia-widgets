@@ -101,11 +101,6 @@ class WidgetSettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (AzanSettingsStore.shouldLaunchOnboarding(this)) {
-            startActivity(Intent(this, AzanOnboardingActivity::class.java))
-            finish()
-            return
-        }
         buildUi()
     }
 
@@ -196,23 +191,43 @@ class WidgetSettingsActivity : Activity() {
             setPadding(dp(16), dp(22), dp(16), dp(28))
         }
 
-        // Header
-        root.addView(TextView(this).apply {
+        // Header with Back button to return cleanly to Kalendar / Tetapan
+        val topNavRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(10))
+        }
+        topNavRow.addView(Button(this).apply {
+            text = "← Kembali"
+            isAllCaps = false
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(uiInk)
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            background = roundedBg(if (uiDark) Color.parseColor("#203252") else Color.WHITE, 12, uiBorder)
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(38)
+        ))
+        topNavRow.addView(TextView(this).apply {
             text = "KALENDAR MALAYSIA"
             textSize = 12f
             setTextColor(if (uiDark) gold else accentBlue)
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.08f
-        })
+            gravity = Gravity.END
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(topNavRow)
+
         root.addView(TextView(this).apply {
-            text = "Tetapan Widget"
+            text = "Tetapan Widget & Azan"
             textSize = 24f
             setTextColor(uiInk)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(2), 0, dp(4))
         })
         root.addView(TextView(this).apply {
-            text = "Urus rupa dan lokasi widget skrin utama secara terus dalam app companion ini."
+            text = "Urus rupa widget skrin utama, waktu solat, notifikasi azan dan kebenaran sistem terus dalam aplikasi."
             textSize = 13f
             setTextColor(uiMuted)
             setPadding(0, 0, 0, dp(12))
@@ -448,38 +463,42 @@ class WidgetSettingsActivity : Activity() {
                 "• Azan Subuh oleh Besim Azemi, Islamic Center Malmö, CC BY 3.0."
             textSize = 12f
             setTextColor(uiMuted)
-            setPadding(0, dp(4), 0, 0)
+            setPadding(0, dp(4), 0, dp(8))
         })
-        root.addView(creditsCard, cardLp())
-
-        // Button: Buka PWA
-        val openPwa = Button(this).apply {
-            text = "Buka PWA Kalendar Malaysia"
-            isAllCaps = false
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            background = roundedBg(accentBlue, 14)
+        creditsCard.addView(TextView(this).apply {
+            text = "Versi Web (pilihan): aminjerr.github.io/Calendar ↗"
+            textSize = 12f
+            setTextColor(if (uiDark) Color.parseColor("#8AB4F8") else accentBlue)
+            setPadding(0, dp(2), 0, dp(2))
             setOnClickListener {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PWA_URL)))
                 } catch (_: Exception) {
                     Toast.makeText(
                         this@WidgetSettingsActivity,
-                        "Tidak dapat membuka pelayar untuk PWA.",
+                        "Tidak dapat membuka pelayar.",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
             }
-        }
-        root.addView(openPwa, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
-        ).apply { topMargin = dp(6) })
+        })
+        root.addView(creditsCard, cardLp())
 
         scroll.addView(root)
         setContentView(scroll)
 
         refreshAppearanceUi()
+
+        val scrollTarget = when (intent?.getStringExtra(EXTRA_SCROLL_TO)) {
+            "azan" -> azanHost
+            "location" -> locCard
+            "add_widget" -> addCard
+            "licenses" -> creditsCard
+            else -> null
+        }
+        if (scrollTarget != null) {
+            scroll.post { scroll.smoothScrollTo(0, (scrollTarget.top - dp(12)).coerceAtLeast(0)) }
+        }
     }
 
     private fun buildPreviewSection(): LinearLayout {
@@ -1317,6 +1336,7 @@ class WidgetSettingsActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_SCROLL_TO = "scroll_to"
         const val PWA_URL = "https://aminjerr.github.io/Calendar/"
     }
 }
