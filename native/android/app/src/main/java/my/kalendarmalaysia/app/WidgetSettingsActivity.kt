@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -32,7 +33,6 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,13 +40,16 @@ import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.azan.AzanOnboardingActivity
 import my.kalendarmalaysia.app.azan.AzanPlaybackService
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
+import my.kalendarmalaysia.app.widget.AppThemeStore
 import my.kalendarmalaysia.app.widget.DailyWidgetReceiver
 import my.kalendarmalaysia.app.widget.HolidayWidgetReceiver
 import my.kalendarmalaysia.app.widget.MonthWidgetReceiver
+import my.kalendarmalaysia.app.widget.NativeSettingsTheme
 import my.kalendarmalaysia.app.widget.PlannerWidgetReceiver
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.PrayerWidgetReceiver
 import my.kalendarmalaysia.app.widget.ResolvedWidgetTheme
+import my.kalendarmalaysia.app.widget.ThemeSettingsResolver
 import my.kalendarmalaysia.app.widget.WidgetAppearanceStore
 import my.kalendarmalaysia.app.widget.WidgetLocationStore
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
@@ -56,15 +59,27 @@ import my.kalendarmalaysia.app.widget.WidgetThemeResolver
 /**
  * Companion APK native settings screen.
  * Handles deep link: kalendarwidget://settings
- * Global appearance controls share WidgetThemeResolver with all 5 Glance widgets.
+ *
+ * Theme contract:
+ *  - Page surface/text/bars follow the main app theme & UI style (AppThemeStore).
+ *  - Accent highlights (slider, switches, active states, primary buttons, snackbar)
+ *    follow the selected widget accent (WidgetAppearanceStore) with contrast safety.
+ *  - Widget Glass Mode (Auto/Cerah/Gelap) & Sample Wallpaper (Gelap/Cerah) ONLY
+ *    govern the live preview card and home screen widgets, never the settings page theme.
  */
 class WidgetSettingsActivity : Activity() {
     private val modeButtons = mutableMapOf<String, Button>()
     private val bgPresetViews = mutableMapOf<String, View>()
     private val accentPresetViews = mutableMapOf<String, View>()
+    private val themedSwitches = mutableListOf<Switch>()
+    private val accentFillButtons = mutableListOf<Button>()
+    private val accentHintViews = mutableListOf<TextView>()
+
     private lateinit var customBgChip: LinearLayout
     private lateinit var customBgSwatch: View
     private lateinit var customStatusText: TextView
+    private lateinit var brandHeaderText: TextView
+    private lateinit var webVersionLinkText: TextView
 
     // Live preview views (share exact WidgetThemeResolver with real Glance widgets)
     private lateinit var previewStage: FrameLayout
@@ -86,26 +101,38 @@ class WidgetSettingsActivity : Activity() {
     private lateinit var zoneSpinner: Spinner
     private var suppressSpinnerEvents = false
 
+    private lateinit var mainScroll: ScrollView
+    private var snackbarBox: LinearLayout? = null
+    private var snackbarDot: View? = null
+    private var snackbarText: TextView? = null
+    private var snackbarHideTask: Runnable? = null
+
     private val debounceHandler = Handler(Looper.getMainLooper())
     private var pendingWidgetUpdate: Runnable? = null
 
-    private var uiDark = true
-    private var uiInk = Color.WHITE
-    private var uiMuted = Color.parseColor("#A7B8D6")
-    private var uiCardBg = Color.parseColor("#16233B")
-    private var uiBorder = Color.parseColor("#2A3D5F")
-    private val accentBlue = Color.parseColor("#1D6FF2")
+    private lateinit var uiTheme: NativeSettingsTheme
+    private var lastAppliedThemeSignature: String = ""
 
-    private var azanBannerView: View? = null
+    private var azanBannerView: LinearLayout? = null
+    private var azanBannerSetupBtn: Button? = null
     private var azanCardHost: LinearLayout? = null
+    private var azanNextLabelView: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        buildUi()
+        uiTheme = ThemeSettingsResolver.resolve(this)
+        buildUi(preserveScrollY = 0)
     }
 
     override fun onResume() {
         super.onResume()
+        val nextTheme = ThemeSettingsResolver.resolve(this)
+        val nextSig = themeSignature(nextTheme)
+        if (nextSig != lastAppliedThemeSignature) {
+            val savedY = if (::mainScroll.isInitialized) mainScroll.scrollY else 0
+            uiTheme = nextTheme
+            buildUi(preserveScrollY = savedY)
+        }
         // Refresh permission statuses, warnings & next scheduled prayer upon returning from system settings
         if (azanCardHost != null) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -120,6 +147,7 @@ class WidgetSettingsActivity : Activity() {
 
     override fun onDestroy() {
         pendingWidgetUpdate?.let { debounceHandler.removeCallbacks(it) }
+        snackbarHideTask?.let { debounceHandler.removeCallbacks(it) }
         super.onDestroy()
     }
 
@@ -128,25 +156,30 @@ class WidgetSettingsActivity : Activity() {
         if (WidgetAppearanceStore.readMode(this) == WidgetAppearanceStore.MODE_AUTO) {
             pushWidgetsUpdateNow()
         }
-        buildUi()
+        val savedY = if (::mainScroll.isInitialized) mainScroll.scrollY else 0
+        uiTheme = ThemeSettingsResolver.resolve(this)
+        buildUi(preserveScrollY = savedY)
     }
+
+    private fun themeSignature(t: NativeSettingsTheme): String =
+        "${t.themeMode}|${t.style}|${t.isDark}|${t.accentRaw}"
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
-    private fun roundedBg(fill: Int, radiusDp: Int, stroke: Int? = null, strokeDp: Int = 1): GradientDrawable =
+    private fun roundedBg(fill: Int, radiusDp: Float, stroke: Int? = null, strokeDp: Float = 1f): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dpf(radiusDp.toFloat())
+            cornerRadius = dpf(radiusDp)
             setColor(fill)
-            if (stroke != null) setStroke(dp(strokeDp).coerceAtLeast(1), stroke)
+            if (stroke != null) setStroke(dpf(strokeDp).toInt().coerceAtLeast(1), stroke)
         }
 
-    private fun circleDrawable(fill: Int, stroke: Int, strokeDp: Int = 1): GradientDrawable =
+    private fun circleDrawable(fill: Int, stroke: Int, strokeDp: Float = 1f): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(fill)
-            setStroke(dp(strokeDp).coerceAtLeast(1), stroke)
+            setStroke(dpf(strokeDp).toInt().coerceAtLeast(1), stroke)
         }
 
     private fun pushWidgetsUpdateNow() {
@@ -167,28 +200,81 @@ class WidgetSettingsActivity : Activity() {
         debounceHandler.postDelayed(task, delayMs)
     }
 
-    private fun buildUi() {
-        uiDark = WidgetAppearanceStore.isSystemDark(this)
-        val bg = if (uiDark) Color.parseColor("#0B1426") else Color.parseColor("#EEF3FA")
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
+    private fun applySystemBars(theme: NativeSettingsTheme) {
+        window.statusBarColor = theme.statusBar
+        window.navigationBarColor = theme.navBar
         WindowCompat.getInsetsController(window, window.decorView)?.apply {
-            isAppearanceLightStatusBars = !uiDark
-            isAppearanceLightNavigationBars = !uiDark
+            isAppearanceLightStatusBars = !theme.isDark
+            isAppearanceLightNavigationBars = !theme.isDark
         }
-        uiCardBg = if (uiDark) Color.parseColor("#16233B") else Color.WHITE
-        uiInk = if (uiDark) Color.WHITE else Color.parseColor("#0B1F4A")
-        uiMuted = if (uiDark) Color.parseColor("#A7B8D6") else Color.parseColor("#4F6489")
-        uiBorder = if (uiDark) Color.parseColor("#2A3D5F") else Color.parseColor("#D5E0F0")
-        val gold = Color.parseColor("#FFC94D")
+    }
 
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(bg)
+    private fun applySeekBarTheme(sb: SeekBar, theme: NativeSettingsTheme) {
+        sb.splitTrack = false
+        sb.progressTintList = ColorStateList.valueOf(theme.accent)
+        sb.thumbTintList = ColorStateList.valueOf(theme.accent)
+        sb.progressBackgroundTintList = ColorStateList.valueOf(theme.sliderTrack)
+    }
+
+    private fun applySwitchTheme(sw: Switch, theme: NativeSettingsTheme) {
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(-android.R.attr.state_checked)
+        )
+        val thumbOff = if (theme.isDark) theme.textSecondary else theme.surface
+        val trackOff = if (theme.isDark) theme.border else WidgetThemeResolver.withAlpha(theme.textSecondary, 90)
+        val trackOn = WidgetThemeResolver.withAlpha(theme.accent, if (theme.isDark) 128 else 110)
+        sw.thumbTintList = ColorStateList(states, intArrayOf(theme.accent, thumbOff))
+        sw.trackTintList = ColorStateList(states, intArrayOf(trackOn, trackOff))
+    }
+
+    private fun applyAccentButtonTheme(btn: Button, theme: NativeSettingsTheme, radiusDp: Float = theme.controlRadiusDp) {
+        btn.setTextColor(theme.accentOnFill)
+        btn.background = roundedBg(theme.accentFill, radiusDp)
+    }
+
+    private fun showThemedSnackbar(message: String) {
+        val box = snackbarBox ?: return
+        val dot = snackbarDot ?: return
+        val tv = snackbarText ?: return
+        snackbarHideTask?.let { debounceHandler.removeCallbacks(it) }
+        box.background = roundedBg(uiTheme.snackbarBg, 14f, uiTheme.snackbarBorder, 1.5f)
+        dot.background = circleDrawable(uiTheme.accent, uiTheme.snackbarBorder, 0.5f)
+        tv.setTextColor(uiTheme.snackbarText)
+        tv.text = message
+        box.animate().cancel()
+        box.alpha = 0f
+        box.visibility = View.VISIBLE
+        box.animate().alpha(1f).setDuration(180).start()
+        val hide = Runnable {
+            box.animate().alpha(0f).setDuration(220).withEndAction {
+                box.visibility = View.GONE
+            }.start()
+        }
+        snackbarHideTask = hide
+        debounceHandler.postDelayed(hide, 2600L)
+    }
+
+    private fun buildUi(preserveScrollY: Int = 0) {
+        uiTheme = ThemeSettingsResolver.resolve(this)
+        lastAppliedThemeSignature = themeSignature(uiTheme)
+        applySystemBars(uiTheme)
+
+        themedSwitches.clear()
+        accentFillButtons.clear()
+        accentHintViews.clear()
+
+        val rootFrame = FrameLayout(this).apply {
+            setBackgroundColor(uiTheme.background)
+        }
+
+        mainScroll = ScrollView(this).apply {
+            setBackgroundColor(uiTheme.background)
             isFillViewport = true
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(22), dp(16), dp(28))
+            setPadding(dp(16), dp(22), dp(16), dp(72))
         }
 
         // Header with Back button to return cleanly to Kalendar / Tetapan
@@ -202,34 +288,39 @@ class WidgetSettingsActivity : Activity() {
             isAllCaps = false
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(uiInk)
+            setTextColor(uiTheme.textPrimary)
             setPadding(dp(14), dp(6), dp(14), dp(6))
-            background = roundedBg(if (uiDark) Color.parseColor("#203252") else Color.WHITE, 12, uiBorder)
+            background = roundedBg(
+                if (uiTheme.isDark) uiTheme.surfaceVariant else uiTheme.surface,
+                uiTheme.controlRadiusDp,
+                uiTheme.border
+            )
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, dp(38)
         ))
-        topNavRow.addView(TextView(this).apply {
+        brandHeaderText = TextView(this).apply {
             text = "KALENDAR MALAYSIA"
             textSize = 12f
-            setTextColor(if (uiDark) gold else accentBlue)
+            setTextColor(uiTheme.accent)
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.08f
             gravity = Gravity.END
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        topNavRow.addView(brandHeaderText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(topNavRow)
 
         root.addView(TextView(this).apply {
             text = "Tetapan Widget & Azan"
             textSize = 24f
-            setTextColor(uiInk)
+            setTextColor(uiTheme.textPrimary)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(2), 0, dp(4))
         })
         root.addView(TextView(this).apply {
             text = "Urus rupa widget skrin utama, waktu solat, notifikasi azan dan kebenaran sistem terus dalam aplikasi."
             textSize = 13f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, 0, 0, dp(12))
         })
 
@@ -242,37 +333,37 @@ class WidgetSettingsActivity : Activity() {
         refreshAzanBanner()
 
         // ---------------- Card 1: Mod Kaca Widget & Rupa Global ----------------
-        val modeCard = makeCard(uiCardBg, uiBorder)
+        val modeCard = makeCard()
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        titleRow.addView(sectionTitle("Mod Kaca Widget", uiInk), LinearLayout.LayoutParams(
+        titleRow.addView(sectionTitle("Mod Kaca Widget"), LinearLayout.LayoutParams(
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
         ))
         customStatusText = TextView(this).apply {
             text = "Tersuai"
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(if (uiDark) gold else accentBlue)
+            setTextColor(uiTheme.badgeText)
             setPadding(dp(8), dp(2), dp(8), dp(2))
-            background = roundedBg(if (uiDark) Color.parseColor("#243454") else Color.parseColor("#E6EEF9"), 8)
+            background = roundedBg(uiTheme.badgeBg, 8f)
             visibility = View.GONE
         }
         titleRow.addView(customStatusText)
         modeCard.addView(titleRow)
 
         modeCard.addView(TextView(this).apply {
-            text = "Auto mengikut mod gelap telefon. Semua tetapan terpakai pada semua widget."
+            text = "Hanya mengubah preview & widget skrin utama (tidak mengubah tema halaman tetapan)."
             textSize = 12f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, dp(2), 0, dp(10))
         })
 
         // Segmented Auto | Cerah | Gelap
         val seg = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = roundedBg(if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#E6EEF9"), 14)
+            background = roundedBg(uiTheme.surfaceVariant, 14f, uiTheme.border, 0.8f)
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
         modeButtons.clear()
@@ -291,7 +382,7 @@ class WidgetSettingsActivity : Activity() {
                     WidgetAppearanceStore.writeMode(this@WidgetSettingsActivity, key, clearCustomBg = true)
                     refreshAppearanceUi()
                     pushWidgetsUpdateNow()
-                    Toast.makeText(this@WidgetSettingsActivity, "Mod kaca: $label", Toast.LENGTH_SHORT).show()
+                    showThemedSnackbar("Mod kaca widget: $label")
                 }
             }
             modeButtons[key] = btn
@@ -310,13 +401,13 @@ class WidgetSettingsActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(14), 0, dp(2))
         }
-        alphaHeader.addView(fieldLabel("Kelegapan latar", uiMuted).apply {
+        alphaHeader.addView(fieldLabel("Kelegapan latar").apply {
             typeface = Typeface.DEFAULT_BOLD
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         alphaValueText = TextView(this).apply {
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(uiInk)
+            setTextColor(uiTheme.textPrimary)
         }
         alphaHeader.addView(alphaValueText)
         modeCard.addView(alphaHeader)
@@ -325,6 +416,7 @@ class WidgetSettingsActivity : Activity() {
         alphaSeek = SeekBar(this).apply {
             max = WidgetAppearanceStore.MAX_ALPHA - WidgetAppearanceStore.MIN_ALPHA
             progress = currentAlpha - WidgetAppearanceStore.MIN_ALPHA
+            applySeekBarTheme(this, uiTheme)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                     val pct = WidgetAppearanceStore.MIN_ALPHA + progress
@@ -344,14 +436,14 @@ class WidgetSettingsActivity : Activity() {
         ))
 
         // Background color presets + custom hex
-        modeCard.addView(fieldLabel("Warna latar", uiMuted).apply {
+        modeCard.addView(fieldLabel("Warna latar").apply {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(10), 0, dp(6))
         })
         modeCard.addView(buildBgPresetRow())
 
         // Accent color presets
-        modeCard.addView(fieldLabel("Warna aksen", uiMuted).apply {
+        modeCard.addView(fieldLabel("Warna aksen").apply {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(12), 0, dp(6))
         })
@@ -363,14 +455,14 @@ class WidgetSettingsActivity : Activity() {
             isAllCaps = false
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(uiInk)
-            background = roundedBg(if (uiDark) Color.parseColor("#203252") else Color.parseColor("#F1F5FC"), 12, uiBorder)
+            setTextColor(uiTheme.textPrimary)
+            background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
             setOnClickListener {
                 WidgetAppearanceStore.resetAll(this@WidgetSettingsActivity)
                 alphaSeek.progress = WidgetAppearanceStore.DEFAULT_ALPHA - WidgetAppearanceStore.MIN_ALPHA
                 refreshAppearanceUi()
                 pushWidgetsUpdateNow()
-                Toast.makeText(this@WidgetSettingsActivity, "Rupa widget dipulihkan ke asal", Toast.LENGTH_SHORT).show()
+                showThemedSnackbar("Rupa widget dipulihkan ke asal")
             }
         }
         modeCard.addView(resetBtn, LinearLayout.LayoutParams(
@@ -380,30 +472,30 @@ class WidgetSettingsActivity : Activity() {
         root.addView(modeCard, cardLp())
 
         // ---------------- Card 2: Negeri & Zon Waktu Solat ----------------
-        val locCard = makeCard(uiCardBg, uiBorder)
-        locCard.addView(sectionTitle("Negeri & Zon Waktu Solat", uiInk))
+        val locCard = makeCard()
+        locCard.addView(sectionTitle("Negeri & Zon Waktu Solat"))
         locCard.addView(TextView(this).apply {
             text = "Disimpan dalam APK untuk cuti negeri, kumpulan sekolah dan waktu solat JAKIM widget."
             textSize = 12f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, dp(2), 0, dp(10))
         })
 
-        locCard.addView(fieldLabel("Negeri / Wilayah", uiMuted))
+        locCard.addView(fieldLabel("Negeri / Wilayah"))
         stateSpinner = Spinner(this).apply {
-            background = roundedBg(if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#F1F5FC"), 12, uiBorder)
-            setPopupBackgroundDrawable(roundedBg(uiCardBg, 12, uiBorder))
+            background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
+            setPopupBackgroundDrawable(roundedBg(uiTheme.surface, uiTheme.controlRadiusDp, uiTheme.border))
         }
         locCard.addView(stateSpinner, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
         ).apply { topMargin = dp(4) })
 
-        locCard.addView(fieldLabel("Zon Waktu Solat JAKIM", uiMuted).apply {
+        locCard.addView(fieldLabel("Zon Waktu Solat JAKIM").apply {
             setPadding(0, dp(10), 0, 0)
         })
         zoneSpinner = Spinner(this).apply {
-            background = roundedBg(if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#F1F5FC"), 12, uiBorder)
-            setPopupBackgroundDrawable(roundedBg(uiCardBg, 12, uiBorder))
+            background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
+            setPopupBackgroundDrawable(roundedBg(uiTheme.surface, uiTheme.controlRadiusDp, uiTheme.border))
         }
         locCard.addView(zoneSpinner, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
@@ -413,18 +505,18 @@ class WidgetSettingsActivity : Activity() {
         root.addView(locCard, cardLp())
 
         // ---------------- Card 2B: Notifikasi Azan ----------------
-        val azanHost = makeCard(uiCardBg, uiBorder)
+        val azanHost = makeCard()
         azanCardHost = azanHost
         rebuildAzanCardContent()
         root.addView(azanHost, cardLp())
 
         // ---------------- Card 3: Tambah Widget ----------------
-        val addCard = makeCard(uiCardBg, uiBorder)
-        addCard.addView(sectionTitle("Tambah Widget ke Skrin Utama", uiInk))
+        val addCard = makeCard()
+        addCard.addView(sectionTitle("Tambah Widget ke Skrin Utama"))
         addCard.addView(TextView(this).apply {
             text = "Ketik untuk pin widget terus jika launcher anda menyokongnya."
             textSize = 12f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, dp(2), 0, dp(10))
         })
         val widgetDefs = listOf(
@@ -441,12 +533,8 @@ class WidgetSettingsActivity : Activity() {
                 textSize = 13f
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setPadding(dp(14), dp(10), dp(14), dp(10))
-                setTextColor(uiInk)
-                background = roundedBg(
-                    if (uiDark) Color.parseColor("#203252") else Color.parseColor("#F1F5FC"),
-                    12,
-                    uiBorder
-                )
+                setTextColor(uiTheme.textPrimary)
+                background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
                 setOnClickListener { pinWidgetOrShowGuide(cls, label) }
             }
             addCard.addView(btn, LinearLayout.LayoutParams(
@@ -456,36 +544,65 @@ class WidgetSettingsActivity : Activity() {
         root.addView(addCard, cardLp())
 
         // ---------------- Card 4: Tentang / Lesen Audio ----------------
-        val creditsCard = makeCard(uiCardBg, uiBorder)
-        creditsCard.addView(sectionTitle("Tentang & Lesen Audio", uiInk))
+        val creditsCard = makeCard()
+        creditsCard.addView(sectionTitle("Tentang & Lesen Audio"))
         creditsCard.addView(TextView(this).apply {
             text = "• Beautiful adhan oleh Adam-synagda, Wikimedia Commons, CC0.\n" +
                 "• Azan Subuh oleh Besim Azemi, Islamic Center Malmö, CC BY 3.0."
             textSize = 12f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, dp(4), 0, dp(8))
         })
-        creditsCard.addView(TextView(this).apply {
+        webVersionLinkText = TextView(this).apply {
             text = "Versi Web (pilihan): aminjerr.github.io/Calendar ↗"
             textSize = 12f
-            setTextColor(if (uiDark) Color.parseColor("#8AB4F8") else accentBlue)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(uiTheme.accent)
             setPadding(0, dp(2), 0, dp(2))
             setOnClickListener {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PWA_URL)))
                 } catch (_: Exception) {
-                    Toast.makeText(
-                        this@WidgetSettingsActivity,
-                        "Tidak dapat membuka pelayar.",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showThemedSnackbar("Tidak dapat membuka pelayar.")
                 }
             }
-        })
+        }
+        creditsCard.addView(webVersionLinkText)
         root.addView(creditsCard, cardLp())
 
-        scroll.addView(root)
-        setContentView(scroll)
+        mainScroll.addView(root)
+        rootFrame.addView(mainScroll, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+
+        // Floating themed Snackbar banner anchored at bottom
+        val sbDot = View(this)
+        val sbText = TextView(this).apply {
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(uiTheme.snackbarText)
+        }
+        val sbBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(11), dp(16), dp(11))
+            elevation = dpf(8f)
+            visibility = View.GONE
+            addView(sbDot, LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(10) })
+            addView(sbText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        snackbarBox = sbBox
+        snackbarDot = sbDot
+        snackbarText = sbText
+        rootFrame.addView(sbBox, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        ).apply {
+            setMargins(dp(16), 0, dp(16), dp(18))
+        })
+
+        setContentView(rootFrame)
 
         refreshAppearanceUi()
 
@@ -496,8 +613,10 @@ class WidgetSettingsActivity : Activity() {
             "licenses" -> creditsCard
             else -> null
         }
-        if (scrollTarget != null) {
-            scroll.post { scroll.smoothScrollTo(0, (scrollTarget.top - dp(12)).coerceAtLeast(0)) }
+        if (scrollTarget != null && preserveScrollY == 0) {
+            mainScroll.post { mainScroll.smoothScrollTo(0, (scrollTarget.top - dp(12)).coerceAtLeast(0)) }
+        } else if (preserveScrollY > 0) {
+            mainScroll.post { mainScroll.scrollTo(0, preserveScrollY) }
         }
     }
 
@@ -561,7 +680,7 @@ class WidgetSettingsActivity : Activity() {
         ))
         wrap.addView(previewStage)
 
-        // Wallpaper test switch
+        // Wallpaper test switch (strictly affects previewStage wallpaper, never the page theme)
         val wpRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -570,7 +689,7 @@ class WidgetSettingsActivity : Activity() {
         wpRow.addView(TextView(this).apply {
             text = "Latar contoh:"
             textSize = 11f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, 0, dp(8), 0)
         })
         previewBgDarkBtn = Button(this).apply {
@@ -609,12 +728,19 @@ class WidgetSettingsActivity : Activity() {
     }
 
     private fun updateWallpaperToggleUi() {
-        val activeBg = if (uiDark) accentBlue else Color.parseColor("#0B2A6B")
-        val idleBg = if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#E6EEF9")
-        previewBgDarkBtn.background = roundedBg(if (!previewOnLightWallpaper) activeBg else idleBg, 8)
-        previewBgDarkBtn.setTextColor(if (!previewOnLightWallpaper) Color.WHITE else uiMuted)
-        previewBgLightBtn.background = roundedBg(if (previewOnLightWallpaper) activeBg else idleBg, 8)
-        previewBgLightBtn.setTextColor(if (previewOnLightWallpaper) Color.WHITE else uiMuted)
+        previewBgDarkBtn.background = roundedBg(
+            if (!previewOnLightWallpaper) uiTheme.accentFill else uiTheme.surfaceVariant,
+            8f,
+            if (!previewOnLightWallpaper) uiTheme.selectedBorder else uiTheme.border
+        )
+        previewBgDarkBtn.setTextColor(if (!previewOnLightWallpaper) uiTheme.accentOnFill else uiTheme.textSecondary)
+
+        previewBgLightBtn.background = roundedBg(
+            if (previewOnLightWallpaper) uiTheme.accentFill else uiTheme.surfaceVariant,
+            8f,
+            if (previewOnLightWallpaper) uiTheme.selectedBorder else uiTheme.border
+        )
+        previewBgLightBtn.setTextColor(if (previewOnLightWallpaper) uiTheme.accentOnFill else uiTheme.textSecondary)
 
         val wpColors = if (previewOnLightWallpaper) {
             intArrayOf(Color.parseColor("#DCEEFF"), Color.parseColor("#F5EFE6"), Color.parseColor("#D4E7DA"))
@@ -626,13 +752,57 @@ class WidgetSettingsActivity : Activity() {
         }
     }
 
-    private fun buildBgPresetRow(): HorizontalScrollView {
-        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+    /**
+     * Wraps a horizontal chip strip with generous trailing padding (clipToPadding = false)
+     * and an interactive right-edge scroll cue chevron that disappears at the end of scroll.
+     */
+    private fun wrapChipRowWithScrollCue(scroll: HorizontalScrollView, row: LinearLayout): FrameLayout {
+        scroll.apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(0, dp(2), dp(36), dp(2))
+            addView(row)
+        }
+
+        val cueHint = TextView(this).apply {
+            text = "›"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(uiTheme.accent)
+            background = roundedBg(uiTheme.surface, 14f, uiTheme.border, 1f)
+            elevation = dpf(2f)
+            setOnClickListener {
+                scroll.smoothScrollBy(dp(150), 0)
+            }
+        }
+        accentHintViews.add(cueHint)
+
+        val container = FrameLayout(this)
+        container.addView(scroll, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
+        ))
+        container.addView(cueHint, FrameLayout.LayoutParams(
+            dp(26), dp(28), Gravity.END or Gravity.CENTER_VERTICAL
+        ).apply { marginEnd = dp(2) })
+
+        val updateCueVisibility = {
+            val canRight = scroll.canScrollHorizontally(1)
+            cueHint.visibility = if (canRight) View.VISIBLE else View.GONE
+        }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> updateCueVisibility() }
+        scroll.viewTreeObserver.addOnGlobalLayoutListener { updateCueVisibility() }
+        scroll.post { updateCueVisibility() }
+        return container
+    }
+
+    private fun buildBgPresetRow(): View {
+        val scroll = HorizontalScrollView(this)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         bgPresetViews.clear()
         WidgetAppearanceStore.BG_PRESETS.forEach { preset ->
             val chip = makeColorChip(preset.label, preset.colorInt) {
-                WidgetAppearanceStore.writeBgColor(this, preset.hex, uiDark)
+                WidgetAppearanceStore.writeBgColor(this, preset.hex, AppThemeStore.resolveIsDark(this))
                 refreshAppearanceUi()
                 pushWidgetsUpdateNow()
             }
@@ -647,26 +817,25 @@ class WidgetSettingsActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(7), dp(12), dp(7))
             customBgSwatch = View(this@WidgetSettingsActivity).apply {
-                background = circleDrawable(Color.parseColor("#6D28D9"), uiBorder)
+                background = circleDrawable(Color.parseColor("#6D28D9"), uiTheme.border)
             }
             addView(customBgSwatch, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
             addView(TextView(this@WidgetSettingsActivity).apply {
                 text = "Tersuai"
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(uiInk)
+                setTextColor(uiTheme.textPrimary)
             })
             setOnClickListener { openCustomColorDialog() }
         }
         row.addView(customBgChip, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        scroll.addView(row)
-        return scroll
+        return wrapChipRowWithScrollCue(scroll, row)
     }
 
-    private fun buildAccentPresetRow(): HorizontalScrollView {
-        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+    private fun buildAccentPresetRow(): View {
+        val scroll = HorizontalScrollView(this)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         accentPresetViews.clear()
         WidgetAppearanceStore.ACCENT_PRESETS.forEach { preset ->
@@ -674,14 +843,14 @@ class WidgetSettingsActivity : Activity() {
                 WidgetAppearanceStore.writeAccentColor(this, preset.hex)
                 refreshAppearanceUi()
                 pushWidgetsUpdateNow()
+                showThemedSnackbar("Warna aksen: ${preset.label}")
             }
             accentPresetViews[preset.hex.uppercase()] = chip
             row.addView(chip, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = dp(8) })
         }
-        scroll.addView(row)
-        return scroll
+        return wrapChipRowWithScrollCue(scroll, row)
     }
 
     private fun makeColorChip(label: String, swatchColor: Int, onClick: () -> Unit): LinearLayout =
@@ -690,21 +859,31 @@ class WidgetSettingsActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(7), dp(12), dp(7))
             addView(View(this@WidgetSettingsActivity).apply {
-                background = circleDrawable(swatchColor, uiBorder)
+                background = circleDrawable(swatchColor, uiTheme.border)
             }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
             addView(TextView(this@WidgetSettingsActivity).apply {
                 text = label
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(uiInk)
+                setTextColor(uiTheme.textPrimary)
             })
             setOnClickListener { onClick() }
         }
+
+    private fun styleAlertDialog(dialog: AlertDialog) {
+        dialog.window?.setBackgroundDrawable(roundedBg(uiTheme.surface, uiTheme.cardRadiusDp, uiTheme.border))
+        val titleId = resources.getIdentifier("alertTitle", "id", "android")
+        dialog.findViewById<TextView>(titleId)?.setTextColor(uiTheme.textPrimary)
+        dialog.findViewById<TextView>(android.R.id.message)?.setTextColor(uiTheme.textSecondary)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(uiTheme.accent)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(uiTheme.textSecondary)
+    }
 
     private fun openCustomColorDialog() {
         val currentHex = WidgetAppearanceStore.readBgColorHex(this) ?: "#0B2A6B"
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(uiTheme.surface)
             setPadding(dp(20), dp(12), dp(20), dp(6))
         }
         val swatchRow = LinearLayout(this).apply {
@@ -713,12 +892,12 @@ class WidgetSettingsActivity : Activity() {
             setPadding(0, 0, 0, dp(10))
         }
         val swatch = View(this).apply {
-            background = roundedBg(Color.parseColor(currentHex), 10, uiBorder)
+            background = roundedBg(Color.parseColor(currentHex), 10f, uiTheme.border)
         }
         val helper = TextView(this).apply {
             text = "Masukkan kod hex (#RRGGBB)"
             textSize = 12f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(dp(10), 0, 0, 0)
         }
         swatchRow.addView(swatch, LinearLayout.LayoutParams(dp(36), dp(36)))
@@ -728,13 +907,17 @@ class WidgetSettingsActivity : Activity() {
         val input = EditText(this).apply {
             setText(currentHex)
             hint = "#0B2A6B"
+            setTextColor(uiTheme.textPrimary)
+            setHintTextColor(uiTheme.textSecondary)
+            background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setSingleLine()
             setSelection(text.length)
         }
         val errorText = TextView(this).apply {
             textSize = 11f
-            setTextColor(Color.parseColor("#EF4444"))
+            setTextColor(uiTheme.errText)
             setPadding(0, dp(4), 0, 0)
             visibility = View.GONE
         }
@@ -744,7 +927,7 @@ class WidgetSettingsActivity : Activity() {
             override fun afterTextChanged(s: Editable?) {
                 val parsed = WidgetAppearanceStore.parseColorOrNull(s?.toString())
                 if (parsed != null) {
-                    swatch.background = roundedBg(parsed, 10, uiBorder)
+                    swatch.background = roundedBg(parsed, 10f, uiTheme.border)
                     errorText.visibility = View.GONE
                 } else {
                     errorText.text = "Format tidak sah. Contoh: #1E3A8A"
@@ -755,24 +938,63 @@ class WidgetSettingsActivity : Activity() {
         wrap.addView(input)
         wrap.addView(errorText)
 
-        AlertDialog.Builder(this)
+        val dialogTheme = if (uiTheme.isDark) {
+            android.R.style.Theme_DeviceDefault_Dialog_Alert
+        } else {
+            android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+        }
+        val dialog = AlertDialog.Builder(this, dialogTheme)
             .setTitle("Warna Latar Tersuai")
             .setView(wrap)
             .setNegativeButton("Batal", null)
             .setPositiveButton("Guna") { _, _ ->
                 val norm = WidgetAppearanceStore.normalizeHex(input.text?.toString())
                 if (norm != null) {
-                    WidgetAppearanceStore.writeBgColor(this, norm, uiDark)
+                    WidgetAppearanceStore.writeBgColor(this, norm, AppThemeStore.resolveIsDark(this))
                     refreshAppearanceUi()
                     pushWidgetsUpdateNow()
+                    showThemedSnackbar("Warna latar widget: $norm")
                 } else {
-                    Toast.makeText(this, "Kod hex tidak sah.", Toast.LENGTH_SHORT).show()
+                    showThemedSnackbar("Kod hex tidak sah.")
                 }
             }
-            .show()
+            .create()
+        dialog.show()
+        styleAlertDialog(dialog)
+    }
+
+    private fun refreshAccentStyling() {
+        uiTheme = ThemeSettingsResolver.resolve(this)
+        lastAppliedThemeSignature = themeSignature(uiTheme)
+
+        if (::brandHeaderText.isInitialized) brandHeaderText.setTextColor(uiTheme.accent)
+        if (::webVersionLinkText.isInitialized) webVersionLinkText.setTextColor(uiTheme.accent)
+        if (::alphaSeek.isInitialized) applySeekBarTheme(alphaSeek, uiTheme)
+
+        customStatusText.setTextColor(uiTheme.badgeText)
+        customStatusText.background = roundedBg(uiTheme.badgeBg, 8f)
+
+        themedSwitches.forEach { applySwitchTheme(it, uiTheme) }
+        accentFillButtons.forEach { applyAccentButtonTheme(it, uiTheme) }
+        accentHintViews.forEach {
+            it.setTextColor(uiTheme.accent)
+            it.background = roundedBg(uiTheme.surface, 14f, uiTheme.border, 1f)
+        }
+
+        azanBannerView?.background = roundedBg(uiTheme.bannerBg, uiTheme.cardRadiusDp, uiTheme.selectedBorder)
+        azanBannerSetupBtn?.let { applyAccentButtonTheme(it, uiTheme, uiTheme.controlRadiusDp) }
+        azanNextLabelView?.let { tv ->
+            val enabled = AzanSettingsStore.isEnabled(this)
+            val nextLabel = AzanSettingsStore.getNextScheduledLabel(this)
+            tv.setTextColor(if (enabled && nextLabel != null) uiTheme.accent else uiTheme.textSecondary)
+        }
+
+        updateWallpaperToggleUi()
     }
 
     private fun refreshAppearanceUi() {
+        refreshAccentStyling()
+
         val mode = WidgetAppearanceStore.readMode(this)
         val alpha = WidgetAppearanceStore.readBgAlpha(this)
         val bgHex = WidgetAppearanceStore.readBgColorHex(this)?.uppercase()
@@ -784,17 +1006,16 @@ class WidgetSettingsActivity : Activity() {
         modeButtons.forEach { (key, btn) ->
             val on = key == mode
             btn.background = if (on) {
-                roundedBg(if (uiDark) accentBlue else Color.WHITE, 10)
+                roundedBg(
+                    if (uiTheme.isDark) uiTheme.selectedBackground else uiTheme.surface,
+                    10f,
+                    uiTheme.selectedBorder,
+                    1.5f
+                )
             } else {
-                roundedBg(Color.TRANSPARENT, 10)
+                roundedBg(Color.TRANSPARENT, 10f)
             }
-            btn.setTextColor(
-                when {
-                    on && uiDark -> Color.WHITE
-                    on && !uiDark -> Color.parseColor("#0B1F4A")
-                    else -> uiMuted
-                }
-            )
+            btn.setTextColor(if (on) uiTheme.textPrimary else uiTheme.textSecondary)
         }
 
         val resolved = WidgetThemeResolver.resolve(this)
@@ -805,32 +1026,32 @@ class WidgetSettingsActivity : Activity() {
             val selected = hex.equals(activeBgHex, ignoreCase = true) &&
                 (mode == WidgetAppearanceStore.MODE_CUSTOM || bgHex == null)
             view.background = roundedBg(
-                if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#F1F5FC"),
-                12,
-                if (selected) accentBlue else uiBorder,
-                if (selected) 2 else 1
+                if (selected) uiTheme.selectedBackground else uiTheme.surfaceVariant,
+                uiTheme.controlRadiusDp,
+                if (selected) uiTheme.selectedBorder else uiTheme.border,
+                if (selected) 2f else 1f
             )
         }
 
         val customSelected = mode == WidgetAppearanceStore.MODE_CUSTOM && !isPresetBg
         customBgSwatch.background = circleDrawable(
             if (customSelected) resolved.bgBaseColorInt else Color.parseColor("#6D28D9"),
-            uiBorder
+            uiTheme.border
         )
         customBgChip.background = roundedBg(
-            if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#F1F5FC"),
-            12,
-            if (customSelected) accentBlue else uiBorder,
-            if (customSelected) 2 else 1
+            if (customSelected) uiTheme.selectedBackground else uiTheme.surfaceVariant,
+            uiTheme.controlRadiusDp,
+            if (customSelected) uiTheme.selectedBorder else uiTheme.border,
+            if (customSelected) 2f else 1f
         )
 
         accentPresetViews.forEach { (hex, view) ->
             val selected = hex.equals(accentHex, ignoreCase = true)
             view.background = roundedBg(
-                if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#F1F5FC"),
-                12,
-                if (selected) accentBlue else uiBorder,
-                if (selected) 2 else 1
+                if (selected) uiTheme.selectedBackground else uiTheme.surfaceVariant,
+                uiTheme.controlRadiusDp,
+                if (selected) uiTheme.selectedBorder else uiTheme.border,
+                if (selected) 2f else 1f
             )
         }
 
@@ -893,7 +1114,7 @@ class WidgetSettingsActivity : Activity() {
         object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val tv = (super.getView(position, convertView, parent) as TextView)
-                tv.setTextColor(uiInk)
+                tv.setTextColor(uiTheme.textPrimary)
                 tv.textSize = 13f
                 tv.setPadding(dp(12), dp(10), dp(12), dp(10))
                 return tv
@@ -901,8 +1122,8 @@ class WidgetSettingsActivity : Activity() {
 
             override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val tv = (super.getDropDownView(position, convertView, parent) as TextView)
-                tv.setTextColor(uiInk)
-                tv.setBackgroundColor(uiCardBg)
+                tv.setTextColor(uiTheme.textPrimary)
+                tv.setBackgroundColor(uiTheme.surface)
                 tv.textSize = 13f
                 tv.setPadding(dp(14), dp(12), dp(14), dp(12))
                 return tv
@@ -959,18 +1180,18 @@ class WidgetSettingsActivity : Activity() {
 
     private fun buildAzanUpdateBanner(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundedBg(if (uiDark) Color.parseColor("#1D335D") else Color.parseColor("#E3EEFF"), 16, accentBlue)
+        background = roundedBg(uiTheme.bannerBg, uiTheme.cardRadiusDp, uiTheme.selectedBorder)
         setPadding(dp(14), dp(12), dp(14), dp(12))
         addView(TextView(this@WidgetSettingsActivity).apply {
             text = "Baru: Notifikasi Azan"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(uiInk)
+            setTextColor(uiTheme.textPrimary)
         })
         addView(TextView(this@WidgetSettingsActivity).apply {
             text = "Dengar panggilan azan dan popup skrin penuh bila masuk waktu solat."
             textSize = 12f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, dp(2), 0, dp(8))
         })
         val btnRow = LinearLayout(this@WidgetSettingsActivity).apply {
@@ -981,20 +1202,20 @@ class WidgetSettingsActivity : Activity() {
             isAllCaps = false
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            background = roundedBg(accentBlue, 10)
+            applyAccentButtonTheme(this, uiTheme, uiTheme.controlRadiusDp)
             setOnClickListener {
                 startActivity(Intent(this@WidgetSettingsActivity, AzanOnboardingActivity::class.java).apply {
                     putExtra(AzanOnboardingActivity.EXTRA_START_AT_PERMISSIONS, true)
                 })
             }
         }
+        azanBannerSetupBtn = setupNow
         val later = Button(this@WidgetSettingsActivity).apply {
             text = "Nanti"
             isAllCaps = false
             textSize = 12f
-            setTextColor(uiInk)
-            background = roundedBg(if (uiDark) Color.parseColor("#243454") else Color.WHITE, 10, uiBorder)
+            setTextColor(uiTheme.textPrimary)
+            background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
             setOnClickListener {
                 AzanSettingsStore.markBannerDismissed(this@WidgetSettingsActivity)
                 refreshAzanBanner()
@@ -1019,6 +1240,8 @@ class WidgetSettingsActivity : Activity() {
     private fun rebuildAzanCardContent() {
         val card = azanCardHost ?: return
         card.removeAllViews()
+        themedSwitches.clear()
+        accentFillButtons.clear()
 
         val enabled = AzanSettingsStore.isEnabled(this)
         val notifOk = AzanSettingsStore.hasNotificationPermission(this)
@@ -1033,27 +1256,26 @@ class WidgetSettingsActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        head.addView(sectionTitle("Notifikasi Azan", uiInk), LinearLayout.LayoutParams(
+        head.addView(sectionTitle("Notifikasi Azan"), LinearLayout.LayoutParams(
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
         ))
-        head.addView(Switch(this).apply {
+        val mainSwitch = Switch(this).apply {
             isChecked = enabled
+            applySwitchTheme(this, uiTheme)
             setOnCheckedChangeListener { _, isChecked ->
                 AzanSettingsStore.setEnabled(this@WidgetSettingsActivity, isChecked)
                 if (isChecked && missing.isNotEmpty()) {
-                    Toast.makeText(
-                        this@WidgetSettingsActivity,
-                        "Lengkapkan kebenaran supaya azan berfungsi tepat.",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showThemedSnackbar("Lengkapkan kebenaran supaya azan berfungsi tepat.")
                 }
                 rescheduleAzanAsync()
             }
-        })
+        }
+        themedSwitches.add(mainSwitch)
+        head.addView(mainSwitch)
         card.addView(head)
 
         // 9. Scheduled next prayer time
-        card.addView(TextView(this).apply {
+        val nextTv = TextView(this).apply {
             text = when {
                 !enabled -> "Azan dimatikan."
                 nextLabel != null -> nextLabel
@@ -1061,18 +1283,20 @@ class WidgetSettingsActivity : Activity() {
             }
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(if (enabled && nextLabel != null) accentBlue else uiMuted)
+            setTextColor(if (enabled && nextLabel != null) uiTheme.accent else uiTheme.textSecondary)
             setPadding(0, dp(2), 0, dp(8))
-        })
+        }
+        azanNextLabelView = nextTv
+        card.addView(nextTv)
 
         // 10. Sync/cache error or incomplete permission warning
         if (syncErr != null) {
             card.addView(TextView(this).apply {
                 text = "Amaran cache: $syncErr"
                 textSize = 11f
-                setTextColor(Color.parseColor("#EF4444"))
+                setTextColor(uiTheme.errText)
                 setPadding(dp(10), dp(7), dp(10), dp(7))
-                background = roundedBg(Color.parseColor("#1EEF4444"), 10)
+                background = roundedBg(uiTheme.errBg, 10f)
             }, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(8) })
@@ -1081,9 +1305,9 @@ class WidgetSettingsActivity : Activity() {
             card.addView(TextView(this).apply {
                 text = "Amaran: " + missing.joinToString(" · ")
                 textSize = 11f
-                setTextColor(Color.parseColor("#D97706"))
+                setTextColor(uiTheme.warnText)
                 setPadding(dp(10), dp(7), dp(10), dp(7))
-                background = roundedBg(Color.parseColor("#22D97706"), 10)
+                background = roundedBg(uiTheme.warnBg, 10f)
             }, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(8) })
@@ -1095,7 +1319,7 @@ class WidgetSettingsActivity : Activity() {
             statusRow.addView(TextView(this).apply {
                 text = (if (ok) "✓ " else "○ ") + label + (if (ok) " (Dibenarkan)" else " (Belum)")
                 textSize = 11f
-                setTextColor(if (ok) Color.parseColor("#16A34A") else uiMuted)
+                setTextColor(if (ok) uiTheme.successText else uiTheme.textSecondary)
                 setPadding(0, dp(1), 0, dp(1))
             })
         }
@@ -1110,25 +1334,26 @@ class WidgetSettingsActivity : Activity() {
 
         // 3. Button Benarkan / Sambung setup if incomplete
         if (missing.isNotEmpty()) {
-            card.addView(Button(this).apply {
+            val permBtn = Button(this).apply {
                 text = "Sambung setup kebenaran"
                 isAllCaps = false
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-                background = roundedBg(accentBlue, 10)
+                applyAccentButtonTheme(this, uiTheme, uiTheme.controlRadiusDp)
                 setOnClickListener {
                     startActivity(Intent(this@WidgetSettingsActivity, AzanOnboardingActivity::class.java).apply {
                         putExtra(AzanOnboardingActivity.EXTRA_START_AT_PERMISSIONS, true)
                     })
                 }
-            }, LinearLayout.LayoutParams(
+            }
+            accentFillButtons.add(permBtn)
+            card.addView(permBtn, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(40)
             ).apply { bottomMargin = dp(10) })
         }
 
         // 4. Individual prayer toggles
-        card.addView(fieldLabel("Waktu solat aktif", uiMuted).apply {
+        card.addView(fieldLabel("Waktu solat aktif").apply {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(2), 0, dp(4))
         })
@@ -1141,20 +1366,23 @@ class WidgetSettingsActivity : Activity() {
             row.addView(TextView(this).apply {
                 text = label
                 textSize = 13f
-                setTextColor(uiInk)
+                setTextColor(uiTheme.textPrimary)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(Switch(this).apply {
+            val prayerSwitch = Switch(this).apply {
                 isChecked = AzanSettingsStore.isPrayerEnabled(this@WidgetSettingsActivity, key)
+                applySwitchTheme(this, uiTheme)
                 setOnCheckedChangeListener { _, isChecked ->
                     AzanSettingsStore.setPrayerEnabled(this@WidgetSettingsActivity, key, isChecked)
                     rescheduleAzanAsync()
                 }
-            })
+            }
+            themedSwitches.add(prayerSwitch)
+            row.addView(prayerSwitch)
             card.addView(row)
         }
 
         // 5. Sound mode
-        card.addView(fieldLabel("Bunyi azan", uiMuted).apply {
+        card.addView(fieldLabel("Bunyi azan").apply {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(8), 0, dp(4))
         })
@@ -1165,8 +1393,8 @@ class WidgetSettingsActivity : Activity() {
             AzanSettingsStore.SOUND_SILENT_VIBRATE to "Senyap dengan getaran"
         )
         val soundSpinner = Spinner(this).apply {
-            background = roundedBg(if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#F1F5FC"), 12, uiBorder)
-            setPopupBackgroundDrawable(roundedBg(uiCardBg, 12, uiBorder))
+            background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
+            setPopupBackgroundDrawable(roundedBg(uiTheme.surface, uiTheme.controlRadiusDp, uiTheme.border))
             adapter = themedSpinnerAdapter(soundOptions.map { it.second })
             val cur = AzanSettingsStore.getSoundMode(this@WidgetSettingsActivity)
             setSelection(soundOptions.indexOfFirst { it.first == cur }.coerceAtLeast(0))
@@ -1182,7 +1410,7 @@ class WidgetSettingsActivity : Activity() {
         ))
 
         // 6. Display mode
-        card.addView(fieldLabel("Paparan azan", uiMuted).apply {
+        card.addView(fieldLabel("Paparan azan").apply {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(8), 0, dp(4))
         })
@@ -1191,8 +1419,8 @@ class WidgetSettingsActivity : Activity() {
             AzanSettingsStore.DISPLAY_NOTIFICATION to "Notifikasi biasa"
         )
         val displaySpinner = Spinner(this).apply {
-            background = roundedBg(if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#F1F5FC"), 12, uiBorder)
-            setPopupBackgroundDrawable(roundedBg(uiCardBg, 12, uiBorder))
+            background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
+            setPopupBackgroundDrawable(roundedBg(uiTheme.surface, uiTheme.controlRadiusDp, uiTheme.border))
             adapter = themedSpinnerAdapter(displayOptions.map { it.second })
             val cur = AzanSettingsStore.getDisplayMode(this@WidgetSettingsActivity)
             setSelection(displayOptions.indexOfFirst { it.first == cur }.coerceAtLeast(0))
@@ -1216,32 +1444,34 @@ class WidgetSettingsActivity : Activity() {
         vibRow.addView(TextView(this).apply {
             text = "Getaran"
             textSize = 13f
-            setTextColor(uiInk)
+            setTextColor(uiTheme.textPrimary)
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        vibRow.addView(Switch(this).apply {
+        val vibSwitch = Switch(this).apply {
             isChecked = AzanSettingsStore.isVibrateEnabled(this@WidgetSettingsActivity)
+            applySwitchTheme(this, uiTheme)
             setOnCheckedChangeListener { _, isChecked ->
                 AzanSettingsStore.setVibrateEnabled(this@WidgetSettingsActivity, isChecked)
             }
-        })
+        }
+        themedSwitches.add(vibSwitch)
+        vibRow.addView(vibSwitch)
         card.addView(vibRow)
 
         // Audio status info
         card.addView(TextView(this).apply {
             text = AzanSettingsStore.audioStatusSummary(this@WidgetSettingsActivity)
             textSize = 11f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, dp(2), 0, dp(8))
         })
 
         // 8. Uji azan (uses exact same service + notification + popup + audio path)
-        card.addView(Button(this).apply {
+        val testBtn = Button(this).apply {
             text = "Uji azan"
             isAllCaps = false
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            background = roundedBg(accentBlue, 12)
+            applyAccentButtonTheme(this, uiTheme, uiTheme.controlRadiusDp)
             setOnClickListener {
                 val zone = WidgetLocationStore.zoneByCode(WidgetLocationStore.readZone(this@WidgetSettingsActivity))
                 AzanPlaybackService.startAzan(
@@ -1253,7 +1483,9 @@ class WidgetSettingsActivity : Activity() {
                     isTest = true
                 )
             }
-        }, LinearLayout.LayoutParams(
+        }
+        accentFillButtons.add(testBtn)
+        card.addView(testBtn, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
         ).apply { bottomMargin = dp(8) })
 
@@ -1266,13 +1498,13 @@ class WidgetSettingsActivity : Activity() {
             }
             isAllCaps = false
             textSize = 12f
-            setTextColor(uiInk)
-            background = roundedBg(if (uiDark) Color.parseColor("#203252") else Color.parseColor("#F1F5FC"), 10, uiBorder)
+            setTextColor(uiTheme.textPrimary)
+            background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
             setOnClickListener {
                 try {
                     startActivity(AzanSettingsStore.batteryOptimizationSettingsIntent(this@WidgetSettingsActivity))
                 } catch (_: Exception) {
-                    Toast.makeText(this@WidgetSettingsActivity, "Tidak dapat membuka tetapan bateri.", Toast.LENGTH_SHORT).show()
+                    showThemedSnackbar("Tidak dapat membuka tetapan bateri.")
                 }
             }
         }, LinearLayout.LayoutParams(
@@ -1285,11 +1517,7 @@ class WidgetSettingsActivity : Activity() {
         WidgetRefreshManager.triggerImmediateRefresh(this)
         pushWidgetsUpdateNow()
         rescheduleAzanAsync()
-        Toast.makeText(
-            this,
-            "Lokasi widget & azan dikemas kini: $stateCode · $zoneCode",
-            Toast.LENGTH_SHORT
-        ).show()
+        showThemedSnackbar("Lokasi widget & azan dikemas kini: $stateCode · $zoneCode")
     }
 
     private fun pinWidgetOrShowGuide(receiverClass: Class<*>, label: String) {
@@ -1299,7 +1527,12 @@ class WidgetSettingsActivity : Activity() {
             val ok = mgr.requestPinAppWidget(provider, null, null)
             if (ok) return
         }
-        AlertDialog.Builder(this)
+        val dialogTheme = if (uiTheme.isDark) {
+            android.R.style.Theme_DeviceDefault_Dialog_Alert
+        } else {
+            android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+        }
+        val dialog = AlertDialog.Builder(this, dialogTheme)
             .setTitle("Tambah Widget Secara Manual")
             .setMessage(
                 "Launcher anda tidak menyokong pin widget automatik.\n\n" +
@@ -1308,12 +1541,14 @@ class WidgetSettingsActivity : Activity() {
                     "3. Cari 'KALENDAR MALAYSIA' dan seret '$label' ke skrin utama."
             )
             .setPositiveButton("Faham", null)
-            .show()
+            .create()
+        dialog.show()
+        styleAlertDialog(dialog)
     }
 
-    private fun makeCard(bg: Int, border: Int): LinearLayout = LinearLayout(this).apply {
+    private fun makeCard(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundedBg(bg, 18, border)
+        background = roundedBg(uiTheme.surface, uiTheme.cardRadiusDp, uiTheme.border)
         setPadding(dp(16), dp(14), dp(16), dp(14))
     }
 
@@ -1322,17 +1557,17 @@ class WidgetSettingsActivity : Activity() {
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { bottomMargin = dp(12) }
 
-    private fun sectionTitle(text: String, color: Int): TextView = TextView(this).apply {
+    private fun sectionTitle(text: String): TextView = TextView(this).apply {
         this.text = text
         textSize = 15f
         typeface = Typeface.DEFAULT_BOLD
-        setTextColor(color)
+        setTextColor(uiTheme.textPrimary)
     }
 
-    private fun fieldLabel(text: String, color: Int): TextView = TextView(this).apply {
+    private fun fieldLabel(text: String): TextView = TextView(this).apply {
         this.text = text
         textSize = 12f
-        setTextColor(color)
+        setTextColor(uiTheme.textSecondary)
     }
 
     companion object {

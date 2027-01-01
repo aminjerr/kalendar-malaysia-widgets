@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.azan.AzanOnboardingActivity
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
+import my.kalendarmalaysia.app.widget.AppThemeStore
 import my.kalendarmalaysia.app.widget.GlassModeStore
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
@@ -24,15 +25,11 @@ class MainActivity : BridgeActivity() {
         // Direct JavascriptInterface bridges
         bridge?.webView?.addJavascriptInterface(GlassModeJsBridge(), "AndroidGlass")
         bridge?.webView?.addJavascriptInterface(SystemBarsJsBridge(), "AndroidSystemBars")
+        bridge?.webView?.addJavascriptInterface(ThemeJsBridge(), "AndroidTheme")
 
-        // Sync native system bars to current system dark/light mode (updated immediately by web theme bridge)
-        val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        applySystemBars(
-            if (sysDark) "#000000" else "#F2F2F7",
-            if (sysDark) "#000000" else "#F2F2F7",
-            sysDark
-        )
+        // Sync native system bars from saved app theme + style (updated immediately by web theme bridge)
+        val (statusBarColor, navBarColor) = AppThemeStore.resolveBarColors(this)
+        applySystemBarsInts(statusBarColor, navBarColor, AppThemeStore.resolveIsDark(this))
 
         PrayerNotificationScheduler.ensureChannel(this)
         WidgetRefreshManager.schedule(this)
@@ -47,15 +44,19 @@ class MainActivity : BridgeActivity() {
         }
     }
 
-    private fun applySystemBars(statusHex: String, navHex: String, isDarkBg: Boolean) {
-        val statusColor = try { Color.parseColor(statusHex) } catch (_: Exception) { if (isDarkBg) Color.BLACK else Color.parseColor("#F2F2F7") }
-        val navColor = try { Color.parseColor(navHex) } catch (_: Exception) { statusColor }
+    private fun applySystemBarsInts(statusColor: Int, navColor: Int, isDarkBg: Boolean) {
         window.statusBarColor = statusColor
         window.navigationBarColor = navColor
         WindowCompat.getInsetsController(window, window.decorView)?.apply {
             isAppearanceLightStatusBars = !isDarkBg
             isAppearanceLightNavigationBars = !isDarkBg
         }
+    }
+
+    private fun applySystemBars(statusHex: String, navHex: String, isDarkBg: Boolean) {
+        val statusColor = try { Color.parseColor(statusHex) } catch (_: Exception) { if (isDarkBg) Color.BLACK else Color.parseColor("#F2F2F7") }
+        val navColor = try { Color.parseColor(navHex) } catch (_: Exception) { statusColor }
+        applySystemBarsInts(statusColor, navColor, isDarkBg)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -75,13 +76,8 @@ class MainActivity : BridgeActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val sysDark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        applySystemBars(
-            if (sysDark) "#000000" else "#F2F2F7",
-            if (sysDark) "#000000" else "#F2F2F7",
-            sysDark
-        )
+        val (statusBarColor, navBarColor) = AppThemeStore.resolveBarColors(this)
+        applySystemBarsInts(statusBarColor, navBarColor, AppThemeStore.resolveIsDark(this))
         if (GlassModeStore.read(this) == GlassModeStore.MODE_AUTO) {
             CoroutineScope(Dispatchers.IO).launch {
                 WidgetRefreshManager.updateAll(this@MainActivity)
@@ -94,6 +90,22 @@ class MainActivity : BridgeActivity() {
         fun sync(statusHex: String, navHex: String, isDarkBg: Boolean) {
             runOnUiThread { applySystemBars(statusHex, navHex, isDarkBg) }
         }
+    }
+
+    inner class ThemeJsBridge {
+        @JavascriptInterface
+        fun syncTheme(themeMode: String?, uiStyle: String?) {
+            AppThemeStore.write(this@MainActivity, themeMode, uiStyle)
+            val (statusColor, navColor) = AppThemeStore.resolveBarColors(this@MainActivity)
+            val isDarkBg = AppThemeStore.resolveIsDark(this@MainActivity)
+            runOnUiThread { applySystemBarsInts(statusColor, navColor, isDarkBg) }
+        }
+
+        @JavascriptInterface
+        fun getThemeMode(): String = AppThemeStore.readTheme(this@MainActivity)
+
+        @JavascriptInterface
+        fun getUiStyle(): String = AppThemeStore.readStyle(this@MainActivity)
     }
 
     inner class GlassModeJsBridge {

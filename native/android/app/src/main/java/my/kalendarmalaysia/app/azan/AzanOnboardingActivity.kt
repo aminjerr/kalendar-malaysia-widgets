@@ -25,8 +25,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.MainActivity
+import my.kalendarmalaysia.app.widget.NativeSettingsTheme
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
-import my.kalendarmalaysia.app.widget.WidgetAppearanceStore
+import my.kalendarmalaysia.app.widget.ThemeSettingsResolver
 import my.kalendarmalaysia.app.widget.WidgetLocationStore
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
 
@@ -39,13 +40,7 @@ import my.kalendarmalaysia.app.widget.WidgetRefreshManager
  */
 class AzanOnboardingActivity : Activity() {
     private var currentStep = STEP_CHOICE
-    private var uiDark = true
-    private var uiInk = Color.WHITE
-    private var uiMuted = Color.parseColor("#A7B8D6")
-    private var uiCardBg = Color.parseColor("#16233B")
-    private var uiBorder = Color.parseColor("#2A3D5F")
-    private val accentBlue = Color.parseColor("#1D6FF2")
-    private val gold = Color.parseColor("#FFC94D")
+    private lateinit var uiTheme: NativeSettingsTheme
     private var suppressSpinner = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,21 +94,16 @@ class AzanOnboardingActivity : Activity() {
     }
 
     private fun render() {
-        uiDark = WidgetAppearanceStore.isSystemDark(this)
-        val bg = if (uiDark) Color.parseColor("#0B1426") else Color.parseColor("#EEF3FA")
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
+        uiTheme = ThemeSettingsResolver.resolve(this)
+        window.statusBarColor = uiTheme.statusBar
+        window.navigationBarColor = uiTheme.navBar
         WindowCompat.getInsetsController(window, window.decorView)?.apply {
-            isAppearanceLightStatusBars = !uiDark
-            isAppearanceLightNavigationBars = !uiDark
+            isAppearanceLightStatusBars = !uiTheme.isDark
+            isAppearanceLightNavigationBars = !uiTheme.isDark
         }
-        uiCardBg = if (uiDark) Color.parseColor("#16233B") else Color.WHITE
-        uiInk = if (uiDark) Color.WHITE else Color.parseColor("#0B1F4A")
-        uiMuted = if (uiDark) Color.parseColor("#A7B8D6") else Color.parseColor("#4F6489")
-        uiBorder = if (uiDark) Color.parseColor("#2A3D5F") else Color.parseColor("#D5E0F0")
 
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(bg)
+            setBackgroundColor(uiTheme.background)
             isFillViewport = true
         }
         val root = LinearLayout(this).apply {
@@ -126,7 +116,7 @@ class AzanOnboardingActivity : Activity() {
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.08f
-            setTextColor(if (uiDark) gold else accentBlue)
+            setTextColor(uiTheme.accent)
         })
 
         when (currentStep) {
@@ -148,12 +138,12 @@ class AzanOnboardingActivity : Activity() {
                 text = "Widget + Azan"
                 textSize = 18f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(uiInk)
+                setTextColor(uiTheme.textPrimary)
             })
             addView(TextView(this@AzanOnboardingActivity).apply {
                 text = "Pasang widget skrin utama serta terima panggilan azan dan popup skrin penuh bila masuk waktu solat."
                 textSize = 13f
-                setTextColor(uiMuted)
+                setTextColor(uiTheme.textSecondary)
                 setPadding(0, dp(4), 0, dp(12))
             })
             addView(primaryButton("Pilih Widget + Azan") {
@@ -169,12 +159,12 @@ class AzanOnboardingActivity : Activity() {
                 text = "Widget sahaja"
                 textSize = 18f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(uiInk)
+                setTextColor(uiTheme.textPrimary)
             })
             addView(TextView(this@AzanOnboardingActivity).apply {
                 text = "Guna widget skrin utama tanpa notifikasi azan. Tiada kebenaran azan akan diminta."
                 textSize = 13f
-                setTextColor(uiMuted)
+                setTextColor(uiTheme.textSecondary)
                 setPadding(0, dp(4), 0, dp(12))
             })
             addView(secondaryButton("Pilih Widget sahaja") {
@@ -255,26 +245,26 @@ class AzanOnboardingActivity : Activity() {
 
         val locCard = makeCard()
         val stateSpinner = Spinner(this).apply {
-            background = roundedBg(if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#F1F5FC"), 12, uiBorder)
-            setPopupBackgroundDrawable(roundedBg(uiCardBg, 12, uiBorder))
+            background = roundedBg(uiTheme.surfaceVariant, 12, uiTheme.border)
+            setPopupBackgroundDrawable(roundedBg(uiTheme.surface, 12, uiTheme.border))
         }
         val zoneSpinner = Spinner(this).apply {
-            background = roundedBg(if (uiDark) Color.parseColor("#0F1B30") else Color.parseColor("#F1F5FC"), 12, uiBorder)
-            setPopupBackgroundDrawable(roundedBg(uiCardBg, 12, uiBorder))
+            background = roundedBg(uiTheme.surfaceVariant, 12, uiTheme.border)
+            setPopupBackgroundDrawable(roundedBg(uiTheme.surface, 12, uiTheme.border))
         }
 
         fun adapterFor(items: List<String>) =
             object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                     val tv = super.getView(position, convertView, parent) as TextView
-                    tv.setTextColor(uiInk)
+                    tv.setTextColor(uiTheme.textPrimary)
                     tv.setPadding(dp(12), dp(10), dp(12), dp(10))
                     return tv
                 }
                 override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
                     val tv = super.getDropDownView(position, convertView, parent) as TextView
-                    tv.setTextColor(uiInk)
-                    tv.setBackgroundColor(uiCardBg)
+                    tv.setTextColor(uiTheme.textPrimary)
+                    tv.setBackgroundColor(uiTheme.surface)
                     tv.setPadding(dp(14), dp(12), dp(14), dp(12))
                     return tv
                 }
@@ -324,7 +314,7 @@ class AzanOnboardingActivity : Activity() {
         locCard.addView(TextView(this).apply {
             text = "Negeri / Wilayah"
             textSize = 12f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
         })
         locCard.addView(stateSpinner, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
@@ -332,7 +322,7 @@ class AzanOnboardingActivity : Activity() {
         locCard.addView(TextView(this).apply {
             text = "Zon Waktu Solat JAKIM"
             textSize = 12f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, dp(10), 0, 0)
         })
         locCard.addView(zoneSpinner, LinearLayout.LayoutParams(
@@ -376,16 +366,16 @@ class AzanOnboardingActivity : Activity() {
             text = stepLabel
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(uiInk)
+            setTextColor(uiTheme.textPrimary)
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(TextView(this@AzanOnboardingActivity).apply {
             text = if (granted) "Siap" else "Belum"
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(if (granted) Color.parseColor("#16A34A") else Color.parseColor("#D97706"))
+            setTextColor(if (granted) uiTheme.successText else uiTheme.warnText)
             setPadding(dp(8), dp(2), dp(8), dp(2))
             background = roundedBg(
-                if (granted) Color.parseColor("#2216A34A") else Color.parseColor("#22D97706"),
+                if (granted) uiTheme.successBg else uiTheme.warnBg,
                 8
             )
         })
@@ -393,7 +383,7 @@ class AzanOnboardingActivity : Activity() {
         addView(TextView(this@AzanOnboardingActivity).apply {
             text = desc
             textSize = 12f
-            setTextColor(uiMuted)
+            setTextColor(uiTheme.textSecondary)
             setPadding(0, dp(4), 0, if (granted) 0 else dp(10))
         })
         if (!granted) {
@@ -403,7 +393,7 @@ class AzanOnboardingActivity : Activity() {
 
     private fun makeCard(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundedBg(uiCardBg, 18, uiBorder)
+        background = roundedBg(uiTheme.surface, uiTheme.cardRadiusDp.toInt(), uiTheme.border)
         setPadding(dp(16), dp(14), dp(16), dp(14))
     }
 
@@ -415,14 +405,14 @@ class AzanOnboardingActivity : Activity() {
         text = s
         textSize = 24f
         typeface = Typeface.DEFAULT_BOLD
-        setTextColor(uiInk)
+        setTextColor(uiTheme.textPrimary)
         setPadding(0, dp(4), 0, dp(6))
     }
 
     private fun subtitleText(s: String) = TextView(this).apply {
         text = s
         textSize = 13f
-        setTextColor(uiMuted)
+        setTextColor(uiTheme.textSecondary)
         setPadding(0, 0, 0, dp(16))
     }
 
@@ -431,8 +421,8 @@ class AzanOnboardingActivity : Activity() {
         isAllCaps = false
         textSize = 14f
         typeface = Typeface.DEFAULT_BOLD
-        setTextColor(Color.WHITE)
-        background = roundedBg(accentBlue, 12)
+        setTextColor(uiTheme.accentOnFill)
+        background = roundedBg(uiTheme.accentFill, uiTheme.controlRadiusDp.toInt())
         setOnClickListener { onClick() }
     }
 
@@ -441,8 +431,8 @@ class AzanOnboardingActivity : Activity() {
         isAllCaps = false
         textSize = 13f
         typeface = Typeface.DEFAULT_BOLD
-        setTextColor(uiInk)
-        background = roundedBg(if (uiDark) Color.parseColor("#203252") else Color.parseColor("#E6EEF9"), 12, uiBorder)
+        setTextColor(uiTheme.textPrimary)
+        background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp.toInt(), uiTheme.border)
         setOnClickListener { onClick() }
     }
 

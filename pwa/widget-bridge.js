@@ -217,6 +217,9 @@
   var origSet = store.set.bind(store);
   store.set = function (k, v) {
     origSet(k, v);
+    if (k === 'settings' && v && typeof window._kmSyncNativeAppTheme === 'function') {
+      window._kmSyncNativeAppTheme(v.theme, v.style);
+    }
     if (k === 'settings' || k === 'events' || k === 'planner' || k.indexOf('prayer_') === 0) {
       sync('store:' + k);
     }
@@ -350,7 +353,20 @@
   if (isNative()) {
     var plugin = window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
 
-    /* Expose native location writer so WebView zone/state dropdowns update Android widgets & azan alarms too. */
+    /* Expose native location & theme writers so WebView choices immediately sync to SharedPreferences. */
+    window._kmSyncNativeAppTheme = function (themeMode, uiStyle) {
+      var normTheme = ['light', 'dark', 'system'].indexOf(themeMode) >= 0 ? themeMode : 'system';
+      var normStyle = uiStyle === 'classic' ? 'classic' : 'ios';
+      try {
+        if (window.AndroidTheme && typeof window.AndroidTheme.syncTheme === 'function') {
+          window.AndroidTheme.syncTheme(normTheme, normStyle);
+        }
+      } catch (e) {}
+      if (plugin && typeof plugin.setAppTheme === 'function') {
+        plugin.setAppTheme({ theme: normTheme, style: normStyle }).catch(function () {});
+      }
+    };
+
     window._kmSyncNativeLocation = function (stateCode, zoneCode) {
       if (plugin && typeof plugin.setLocation === 'function') {
         plugin.setLocation({ stateCode: stateCode, zoneCode: zoneCode }).catch(function () {});
@@ -663,7 +679,10 @@
     };
     applyNativeAppInfo();
 
-    /* Hydrate cached native location & prayer snapshot (offline resilience), then push fresh snapshot. */
+    /* Hydrate cached native location & prayer snapshot (offline resilience), sync app theme, then push fresh snapshot. */
+    if (typeof S !== 'undefined') {
+      window._kmSyncNativeAppTheme(S.theme, S.style);
+    }
     Promise.resolve()
       .then(function () { return refreshNativeSettingsCard(); })
       .then(function () {

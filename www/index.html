@@ -14,7 +14,7 @@ function _kmResolveBarColors(style, dark) {
   if (style === 'classic') return dark ? { status: '#070d21', nav: '#070d21' } : { status: '#eef2fb', nav: '#eef2fb' };
   return dark ? { status: '#000000', nav: '#000000' } : { status: '#f2f2f7', nav: '#f2f2f7' };
 }
-function _kmSyncSystemBars(style, dark) {
+function _kmSyncSystemBars(style, dark, themeMode) {
   var c = _kmResolveBarColors(style, dark);
   var metas = document.querySelectorAll('meta[name="theme-color"]');
   for (var i = 0; i < metas.length; i++) {
@@ -25,17 +25,21 @@ function _kmSyncSystemBars(style, dark) {
     if (window.AndroidSystemBars && typeof window.AndroidSystemBars.sync === 'function') {
       window.AndroidSystemBars.sync(c.status, c.nav, dark);
     }
+    if (window.AndroidTheme && typeof window.AndroidTheme.syncTheme === 'function') {
+      window.AndroidTheme.syncTheme(themeMode || 'system', style || 'ios');
+    }
   } catch (e) {}
 }
 try {
   var _kmS = JSON.parse(localStorage.getItem('km_settings') || '{}');
-  var _kmDark = _kmS.theme === 'dark' || ((_kmS.theme || 'system') === 'system' &&
+  var _kmThemeMode = ['system', 'light', 'dark'].indexOf(_kmS.theme) >= 0 ? _kmS.theme : 'system';
+  var _kmDark = _kmThemeMode === 'dark' || (_kmThemeMode === 'system' &&
     window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   var _kmStyle = _kmS.style === 'classic' ? 'classic' : 'ios';
   document.documentElement.dataset.theme = _kmDark ? 'dark' : 'light';
   document.documentElement.dataset.style = _kmStyle;
   document.documentElement.lang = _kmS.lang === 'en' ? 'en' : 'ms';
-  _kmSyncSystemBars(_kmStyle, _kmDark);
+  _kmSyncSystemBars(_kmStyle, _kmDark, _kmThemeMode);
 } catch (e) { document.documentElement.dataset.theme = 'light'; document.documentElement.dataset.style = 'ios'; }
 </script>
 <link rel="manifest" href="manifest.json">
@@ -4787,6 +4791,11 @@ function wgIsDark() {
 }
 const WG_APK_DOWNLOAD_URL = 'https://github.com/aminjerr/kalendar-malaysia-widgets/releases/download/android-v1.0.0/MYKALENDAR-android-v1.0.0-widget.apk';
 function openCompanionWidgetSettings(section) {
+  try {
+    const tMode = ['system', 'light', 'dark'].includes(S.theme) ? S.theme : 'system';
+    const uStyle = S.style === 'classic' ? 'classic' : 'ios';
+    window._kmSyncNativeAppTheme?.(tMode, uStyle);
+  } catch (e) {}
   const cap = wgNativePlugin();
   if (_isNativeApk() && cap && typeof cap.openWidgetSettings === 'function') {
     cap.openWidgetSettings({ section: section || '' }).catch(() => {});
@@ -5259,12 +5268,14 @@ function closeDrawers() {
 
 /* ---------- settings ---------- */
 function applyTheme() {
-  const dark = S.theme === 'dark' || (S.theme === 'system' &&
+  const themeMode = ['system', 'light', 'dark'].includes(S.theme) ? S.theme : 'system';
+  const dark = themeMode === 'dark' || (themeMode === 'system' &&
     window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const style = S.style === 'classic' ? 'classic' : 'ios';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.dataset.style = style;
-  if (typeof _kmSyncSystemBars === 'function') _kmSyncSystemBars(style, dark);
+  if (typeof _kmSyncSystemBars === 'function') _kmSyncSystemBars(style, dark, themeMode);
+  if (typeof window._kmSyncNativeAppTheme === 'function') window._kmSyncNativeAppTheme(themeMode, style);
   if (typeof view !== 'undefined' && view === 'widgets' && typeof renderWidgets === 'function') renderWidgets();
 }
 function applyLang() {
@@ -6222,6 +6233,9 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
   var origSet = store.set.bind(store);
   store.set = function (k, v) {
     origSet(k, v);
+    if (k === 'settings' && v && typeof window._kmSyncNativeAppTheme === 'function') {
+      window._kmSyncNativeAppTheme(v.theme, v.style);
+    }
     if (k === 'settings' || k === 'events' || k === 'planner' || k.indexOf('prayer_') === 0) {
       sync('store:' + k);
     }
@@ -6355,7 +6369,20 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
   if (isNative()) {
     var plugin = window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
 
-    /* Expose native location writer so WebView zone/state dropdowns update Android widgets & azan alarms too. */
+    /* Expose native location & theme writers so WebView choices immediately sync to SharedPreferences. */
+    window._kmSyncNativeAppTheme = function (themeMode, uiStyle) {
+      var normTheme = ['light', 'dark', 'system'].indexOf(themeMode) >= 0 ? themeMode : 'system';
+      var normStyle = uiStyle === 'classic' ? 'classic' : 'ios';
+      try {
+        if (window.AndroidTheme && typeof window.AndroidTheme.syncTheme === 'function') {
+          window.AndroidTheme.syncTheme(normTheme, normStyle);
+        }
+      } catch (e) {}
+      if (plugin && typeof plugin.setAppTheme === 'function') {
+        plugin.setAppTheme({ theme: normTheme, style: normStyle }).catch(function () {});
+      }
+    };
+
     window._kmSyncNativeLocation = function (stateCode, zoneCode) {
       if (plugin && typeof plugin.setLocation === 'function') {
         plugin.setLocation({ stateCode: stateCode, zoneCode: zoneCode }).catch(function () {});
@@ -6668,7 +6695,10 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
     };
     applyNativeAppInfo();
 
-    /* Hydrate cached native location & prayer snapshot (offline resilience), then push fresh snapshot. */
+    /* Hydrate cached native location & prayer snapshot (offline resilience), sync app theme, then push fresh snapshot. */
+    if (typeof S !== 'undefined') {
+      window._kmSyncNativeAppTheme(S.theme, S.style);
+    }
     Promise.resolve()
       .then(function () { return refreshNativeSettingsCard(); })
       .then(function () {

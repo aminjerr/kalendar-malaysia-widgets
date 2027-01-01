@@ -6,12 +6,13 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node scripts/sync-pwa.mjs pwa-source && npm run validate:sample && npm run validate:gps",
-    "lint": "node --check server.js && node scripts/validate-snapshot.mjs src/widget-data.sample.json && npm run validate:gps",
+    "build": "node scripts/sync-pwa.mjs pwa-source && npm run validate:sample && npm run validate:gps && npm run validate:theme",
+    "lint": "node --check server.js && node scripts/validate-snapshot.mjs src/widget-data.sample.json && npm run validate:gps && npm run validate:theme",
     "sync:pwa": "node scripts/sync-pwa.mjs pwa-source",
     "install:native": "node scripts/install-native.mjs",
     "validate:sample": "node scripts/validate-snapshot.mjs src/widget-data.sample.json",
     "validate:gps": "node scripts/validate-gps-regression.mjs",
+    "validate:theme": "node scripts/validate-theme-sync.mjs",
     "cap:sync": "npm run sync:pwa && npx cap sync",
     "android": "npm run cap:sync && npx cap open android",
     "ios": "npm run cap:sync && npx cap open ios"

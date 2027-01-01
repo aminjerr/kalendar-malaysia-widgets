@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
+import my.kalendarmalaysia.app.widget.AppThemeStore
 import my.kalendarmalaysia.app.widget.GlassModeStore
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetLocationStore
@@ -105,6 +106,31 @@ class KalendarWidgetPlugin : Plugin() {
             JSObject()
                 .put("mode", mode)
                 .put("isDark", isDark)
+        )
+    }
+
+    @PluginMethod
+    fun setAppTheme(call: PluginCall) {
+        val rawTheme = call.getString("theme") ?: AppThemeStore.THEME_SYSTEM
+        val rawStyle = call.getString("style") ?: AppThemeStore.STYLE_IOS
+        val (theme, style) = AppThemeStore.write(context, rawTheme, rawStyle)
+        val isDark = AppThemeStore.resolveIsDark(context)
+        call.resolve(
+            JSObject()
+                .put("ok", true)
+                .put("theme", theme)
+                .put("style", style)
+                .put("isDark", isDark)
+        )
+    }
+
+    @PluginMethod
+    fun getAppTheme(call: PluginCall) {
+        call.resolve(
+            JSObject()
+                .put("theme", AppThemeStore.readTheme(context))
+                .put("style", AppThemeStore.readStyle(context))
+                .put("isDark", AppThemeStore.resolveIsDark(context))
         )
     }
 
@@ -231,6 +257,9 @@ class KalendarWidgetPlugin : Plugin() {
                 .put("zoneCode", WidgetLocationStore.readZone(context))
                 .put("glassMode", GlassModeStore.read(context))
                 .put("glassDark", GlassModeStore.resolveIsDark(context))
+                .put("appTheme", AppThemeStore.readTheme(context))
+                .put("appStyle", AppThemeStore.readStyle(context))
+                .put("appDark", AppThemeStore.resolveIsDark(context))
                 .put("azanEnabled", AzanSettingsStore.isEnabled(context))
                 .put("azanSoundMode", AzanSettingsStore.getSoundMode(context))
                 .put("azanDisplayMode", AzanSettingsStore.getDisplayMode(context))

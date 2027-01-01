@@ -40,6 +40,9 @@ jobs:
       - name: Validate GPS regression guardrails
         run: npm run validate:gps
 
+      - name: Validate theme sync & semantic tokens
+        run: npm run validate:theme
+
       - name: Add Android platform
         run: npx cap add android
 

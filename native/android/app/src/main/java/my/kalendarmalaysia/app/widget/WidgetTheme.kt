@@ -195,6 +195,298 @@ object WidgetAppearanceStore {
 }
 
 /**
+ * Single source of truth for the main KALENDAR MALAYSIA app theme & UI style
+ * mirrored from PWA localStorage (S.theme + S.style) into SharedPreferences.
+ * Controls native screens (WidgetSettingsActivity, AzanOnboardingActivity) and MainActivity bars.
+ */
+object AppThemeStore {
+    const val KEY_APP_THEME_MODE = "app_theme_mode"
+    const val KEY_APP_UI_STYLE = "app_ui_style"
+
+    const val THEME_SYSTEM = "system"
+    const val THEME_LIGHT = "light"
+    const val THEME_DARK = "dark"
+
+    const val STYLE_IOS = "ios"
+    const val STYLE_CLASSIC = "classic"
+
+    private fun prefs(context: Context) = context.applicationContext
+        .getSharedPreferences(WidgetAppearanceStore.PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun normalizeTheme(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        "light", "cerah" -> THEME_LIGHT
+        "dark", "gelap" -> THEME_DARK
+        else -> THEME_SYSTEM
+    }
+
+    fun normalizeStyle(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        "classic", "klasik" -> STYLE_CLASSIC
+        else -> STYLE_IOS
+    }
+
+    fun readTheme(context: Context): String =
+        normalizeTheme(prefs(context).getString(KEY_APP_THEME_MODE, THEME_SYSTEM))
+
+    fun readStyle(context: Context): String =
+        normalizeStyle(prefs(context).getString(KEY_APP_UI_STYLE, STYLE_IOS))
+
+    fun write(context: Context, rawTheme: String?, rawStyle: String?): Pair<String, String> {
+        val theme = normalizeTheme(rawTheme)
+        val style = normalizeStyle(rawStyle)
+        prefs(context).edit()
+            .putString(KEY_APP_THEME_MODE, theme)
+            .putString(KEY_APP_UI_STYLE, style)
+            .commit()
+        return theme to style
+    }
+
+    fun resolveIsDark(context: Context): Boolean = when (readTheme(context)) {
+        THEME_DARK -> true
+        THEME_LIGHT -> false
+        else -> WidgetAppearanceStore.isSystemDark(context)
+    }
+
+    fun resolveBarColors(context: Context): Pair<Int, Int> {
+        val dark = resolveIsDark(context)
+        val style = readStyle(context)
+        val hex = if (style == STYLE_CLASSIC) {
+            if (dark) "#070D21" else "#EEF2FB"
+        } else {
+            if (dark) "#000000" else "#F2F2F7"
+        }
+        val color = AndroidColor.parseColor(hex)
+        return color to color
+    }
+}
+
+/**
+ * Semantic design tokens for native settings UI, synced with the main KALENDAR MALAYSIA
+ * app theme (light/dark/system + iOS Kaca Moden / Classic) and the active widget accent.
+ */
+data class NativeSettingsTheme(
+    val themeMode: String,
+    val style: String,
+    val isDark: Boolean,
+    val background: Int,
+    val surface: Int,
+    val surfaceVariant: Int,
+    val textPrimary: Int,
+    val textSecondary: Int,
+    val border: Int,
+    val accentRaw: Int,
+    val accent: Int,
+    val accentFill: Int,
+    val accentOnFill: Int,
+    val selectedBackground: Int,
+    val selectedBorder: Int,
+    val sliderTrack: Int,
+    val snackbarBg: Int,
+    val snackbarText: Int,
+    val snackbarBorder: Int,
+    val statusBar: Int,
+    val navBar: Int,
+    val bannerBg: Int,
+    val badgeBg: Int,
+    val badgeText: Int,
+    val warnBg: Int,
+    val warnText: Int,
+    val errBg: Int,
+    val errText: Int,
+    val successText: Int,
+    val successBg: Int,
+    val cardRadiusDp: Float,
+    val controlRadiusDp: Float
+)
+
+object ThemeSettingsResolver {
+    fun resolve(context: Context): NativeSettingsTheme {
+        val themeMode = AppThemeStore.readTheme(context)
+        val style = AppThemeStore.readStyle(context)
+        val isDark = AppThemeStore.resolveIsDark(context)
+        val isIos = style == AppThemeStore.STYLE_IOS
+
+        val background = AndroidColor.parseColor(
+            when {
+                isIos && isDark -> "#000000"
+                isIos && !isDark -> "#F2F2F7"
+                !isIos && isDark -> "#070D21"
+                else -> "#EEF2FB"
+            }
+        )
+        val surface = AndroidColor.parseColor(
+            when {
+                isIos && isDark -> "#1C1C1E"
+                isIos && !isDark -> "#FFFFFF"
+                !isIos && isDark -> "#101A38"
+                else -> "#FFFFFF"
+            }
+        )
+        val surfaceVariant = AndroidColor.parseColor(
+            when {
+                isIos && isDark -> "#2C2C2E"
+                isIos && !isDark -> "#E8E8EE"
+                !isIos && isDark -> "#18254A"
+                else -> "#E5ECF8"
+            }
+        )
+        val textPrimary = AndroidColor.parseColor(
+            when {
+                isIos && isDark -> "#FFFFFF"
+                isIos && !isDark -> "#000000"
+                !isIos && isDark -> "#EEF2FF"
+                else -> "#101A33"
+            }
+        )
+        val textSecondary = AndroidColor.parseColor(
+            when {
+                isIos && isDark -> "#AEAEB2"
+                isIos && !isDark -> "#5A5A60"
+                !isIos && isDark -> "#9FB0DF"
+                else -> "#536186"
+            }
+        )
+        val border = AndroidColor.parseColor(
+            when {
+                isIos && isDark -> "#38383A"
+                isIos && !isDark -> "#D8D8DF"
+                !isIos && isDark -> "#26376B"
+                else -> "#D5E0F2"
+            }
+        )
+
+        val accentRaw = WidgetAppearanceStore.parseColorOrNull(
+            WidgetAppearanceStore.readAccentHex(context)
+        ) ?: WidgetAppearanceStore.DEFAULT_ACCENT_INT
+
+        val isWhiteAccent = accentRaw == AndroidColor.WHITE
+        val accent = resolveReadableAccent(accentRaw, surface, isDark, isIos, isWhiteAccent)
+        val accentFill = resolveAccentFill(accentRaw, isDark, isIos, isWhiteAccent)
+        val accentOnFill = if (WidgetThemeResolver.relativeLuminance(accentFill) < 0.42) {
+            AndroidColor.WHITE
+        } else {
+            AndroidColor.parseColor("#101A33")
+        }
+
+        val selectedBackground = if (isDark) {
+            WidgetThemeResolver.withAlpha(accent, 44)
+        } else {
+            WidgetThemeResolver.withAlpha(accent, 28)
+        }
+        val selectedBorder = accent
+        val sliderTrack = border
+
+        val snackbarBg = if (isDark) surfaceVariant else surface
+        val snackbarText = textPrimary
+        val snackbarBorder = accent
+
+        val bannerBg = if (isDark) {
+            WidgetThemeResolver.withAlpha(accent, 34)
+        } else {
+            WidgetThemeResolver.withAlpha(accent, 22)
+        }
+        val badgeBg = selectedBackground
+        val badgeText = accent
+
+        val warnBg = AndroidColor.parseColor(if (isDark) "#2B210B" else "#FEF3C7")
+        val warnText = AndroidColor.parseColor(if (isDark) "#FBBF24" else "#92400E")
+        val errBg = AndroidColor.parseColor(if (isDark) "#33141B" else "#FEE2E2")
+        val errText = AndroidColor.parseColor(if (isDark) "#FCA5A5" else "#B91C1C")
+        val successText = AndroidColor.parseColor(if (isDark) "#34D399" else "#15803D")
+        val successBg = AndroidColor.parseColor(if (isDark) "#113022" else "#DCFCE7")
+
+        return NativeSettingsTheme(
+            themeMode = themeMode,
+            style = style,
+            isDark = isDark,
+            background = background,
+            surface = surface,
+            surfaceVariant = surfaceVariant,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            border = border,
+            accentRaw = accentRaw,
+            accent = accent,
+            accentFill = accentFill,
+            accentOnFill = accentOnFill,
+            selectedBackground = selectedBackground,
+            selectedBorder = selectedBorder,
+            sliderTrack = sliderTrack,
+            snackbarBg = snackbarBg,
+            snackbarText = snackbarText,
+            snackbarBorder = snackbarBorder,
+            statusBar = background,
+            navBar = background,
+            bannerBg = bannerBg,
+            badgeBg = badgeBg,
+            badgeText = badgeText,
+            warnBg = warnBg,
+            warnText = warnText,
+            errBg = errBg,
+            errText = errText,
+            successText = successText,
+            successBg = successBg,
+            cardRadiusDp = if (isIos) 20f else 16f,
+            controlRadiusDp = if (isIos) 12f else 10f
+        )
+    }
+
+    private fun resolveReadableAccent(
+        raw: Int,
+        surface: Int,
+        isDark: Boolean,
+        isIos: Boolean,
+        isWhiteAccent: Boolean
+    ): Int {
+        if (!isDark && isWhiteAccent) {
+            return AndroidColor.parseColor(if (isIos) "#334155" else "#1E293B")
+        }
+        val target = if (isDark) AndroidColor.WHITE else AndroidColor.parseColor("#101A33")
+        val minContrast = if (isDark) 4.2 else 4.0
+        var ratio = contrast(raw, surface)
+        if (ratio >= minContrast) return raw
+        var factor = 0.15f
+        var best = raw
+        while (factor <= 0.90f) {
+            val candidate = blendColors(raw, target, factor)
+            val c = contrast(candidate, surface)
+            if (c >= minContrast) return candidate
+            if (c > ratio) {
+                ratio = c
+                best = candidate
+            }
+            factor += 0.12f
+        }
+        return best
+    }
+
+    private fun resolveAccentFill(
+        raw: Int,
+        isDark: Boolean,
+        isIos: Boolean,
+        isWhiteAccent: Boolean
+    ): Int {
+        if (!isDark && isWhiteAccent) {
+            return AndroidColor.parseColor(if (isIos) "#1E293B" else "#101A33")
+        }
+        return raw
+    }
+
+    private fun contrast(c1: Int, c2: Int): Double {
+        val l1 = WidgetThemeResolver.relativeLuminance(c1)
+        val l2 = WidgetThemeResolver.relativeLuminance(c2)
+        return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+    }
+
+    private fun blendColors(a: Int, b: Int, ratio: Float): Int {
+        val inv = 1f - ratio
+        val r = (AndroidColor.red(a) * inv + AndroidColor.red(b) * ratio).toInt().coerceIn(0, 255)
+        val g = (AndroidColor.green(a) * inv + AndroidColor.green(b) * ratio).toInt().coerceIn(0, 255)
+        val bl = (AndroidColor.blue(a) * inv + AndroidColor.blue(b) * ratio).toInt().coerceIn(0, 255)
+        return AndroidColor.rgb(r, g, bl)
+    }
+}
+
+/**
  * Resolves colors, borders, glass sheen, and contrast-safe text/accent colors
  * from WidgetAppearanceStore using WCAG relative luminance.
  */
