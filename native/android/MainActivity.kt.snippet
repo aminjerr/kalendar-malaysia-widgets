@@ -10,6 +10,8 @@ import com.getcapacitor.BridgeActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import my.kalendarmalaysia.app.azan.AzanOnboardingActivity
+import my.kalendarmalaysia.app.azan.AzanSettingsStore
 import my.kalendarmalaysia.app.widget.GlassModeStore
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
@@ -21,22 +23,39 @@ class MainActivity : BridgeActivity() {
 
         if (handleWidgetSettingsIntent(intent)) return
 
-        // Direct JavascriptInterface bridge retained for backwards compatibility
-        bridge?.webView?.addJavascriptInterface(GlassModeJsBridge(), "AndroidGlass")
-
-        // Match native system bars to the KALENDAR MALAYSIA navy identity.
-        window.statusBarColor = Color.parseColor("#0B2A6B")
-        window.navigationBarColor = Color.parseColor("#0B2A6B")
-        WindowCompat.getInsetsController(window, window.decorView)?.apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+        if (AzanSettingsStore.shouldLaunchOnboarding(this)) {
+            startActivity(Intent(this, AzanOnboardingActivity::class.java))
         }
+
+        // Direct JavascriptInterface bridges
+        bridge?.webView?.addJavascriptInterface(GlassModeJsBridge(), "AndroidGlass")
+        bridge?.webView?.addJavascriptInterface(SystemBarsJsBridge(), "AndroidSystemBars")
+
+        // Sync native system bars to current system dark/light mode (updated immediately by web theme bridge)
+        val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        applySystemBars(
+            if (sysDark) "#000000" else "#F2F2F7",
+            if (sysDark) "#000000" else "#F2F2F7",
+            sysDark
+        )
 
         PrayerNotificationScheduler.ensureChannel(this)
         WidgetRefreshManager.schedule(this)
         CoroutineScope(Dispatchers.IO).launch {
             WidgetRefreshManager.updateAll(this@MainActivity)
             PrayerNotificationScheduler.reschedule(this@MainActivity)
+        }
+    }
+
+    private fun applySystemBars(statusHex: String, navHex: String, isDarkBg: Boolean) {
+        val statusColor = try { Color.parseColor(statusHex) } catch (_: Exception) { if (isDarkBg) Color.BLACK else Color.parseColor("#F2F2F7") }
+        val navColor = try { Color.parseColor(navHex) } catch (_: Exception) { statusColor }
+        window.statusBarColor = statusColor
+        window.navigationBarColor = navColor
+        WindowCompat.getInsetsController(window, window.decorView)?.apply {
+            isAppearanceLightStatusBars = !isDarkBg
+            isAppearanceLightNavigationBars = !isDarkBg
         }
     }
 
@@ -56,10 +75,24 @@ class MainActivity : BridgeActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        val sysDark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        applySystemBars(
+            if (sysDark) "#000000" else "#F2F2F7",
+            if (sysDark) "#000000" else "#F2F2F7",
+            sysDark
+        )
         if (GlassModeStore.read(this) == GlassModeStore.MODE_AUTO) {
             CoroutineScope(Dispatchers.IO).launch {
                 WidgetRefreshManager.updateAll(this@MainActivity)
             }
+        }
+    }
+
+    inner class SystemBarsJsBridge {
+        @JavascriptInterface
+        fun sync(statusHex: String, navHex: String, isDarkBg: Boolean) {
+            runOnUiThread { applySystemBars(statusHex, navHex, isDarkBg) }
         }
     }
 

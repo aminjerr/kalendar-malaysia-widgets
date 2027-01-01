@@ -19,6 +19,7 @@ import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import my.kalendarmalaysia.app.azan.AzanSettingsStore
 import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
@@ -105,7 +106,7 @@ class PrayerRefreshWorker(
         if (!Regex("^[A-Z]{3}\\d{2}$").matches(zone)) return Result.success()
 
         val today = LocalDate.now(MYT)
-        val end = today.plusDays(13)
+        val end = today.plusDays(30) // ≥30-day offline prayer cache for azan & widgets
         val body = "datestart=$today&dateend=$end"
         val url = URL(
             "https://www.e-solat.gov.my/index.php?r=esolatApi/TakwimSolat" +
@@ -162,10 +163,15 @@ class PrayerRefreshWorker(
                 put("prayerZone", zone)
             }
             WidgetRepository.write(applicationContext, merged.toString())
+            AzanSettingsStore.setLastSyncError(applicationContext, null)
             WidgetRefreshManager.updateAll(applicationContext)
             PrayerNotificationScheduler.reschedule(applicationContext)
             Result.success()
         } catch (e: Exception) {
+            AzanSettingsStore.setLastSyncError(
+                applicationContext,
+                "Gagal memuat turun jadual JAKIM terkini. Menggunakan cache sedia ada."
+            )
             Result.retry()
         }
     }

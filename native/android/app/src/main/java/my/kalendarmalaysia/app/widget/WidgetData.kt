@@ -184,43 +184,22 @@ object WidgetRepository {
  * Survives app close, device reboot, and APK updates.
  */
 object GlassModeStore {
-    const val PREFS_NAME = "kalendar_widget_prefs"
-    const val KEY_GLASS_MODE = "glass_mode"
-    const val MODE_AUTO = "auto"
-    const val MODE_LIGHT = "cerah"
-    const val MODE_DARK = "gelap"
+    const val PREFS_NAME = WidgetAppearanceStore.PREFS_NAME
+    const val KEY_GLASS_MODE = WidgetAppearanceStore.KEY_GLASS_MODE
+    const val MODE_AUTO = WidgetAppearanceStore.MODE_AUTO
+    const val MODE_LIGHT = WidgetAppearanceStore.MODE_LIGHT
+    const val MODE_DARK = WidgetAppearanceStore.MODE_DARK
+    const val MODE_CUSTOM = WidgetAppearanceStore.MODE_CUSTOM
 
-    fun normalize(raw: String?): String = when (raw?.trim()?.lowercase()) {
-        "cerah", "light" -> MODE_LIGHT
-        "gelap", "dark" -> MODE_DARK
-        else -> MODE_AUTO
-    }
+    fun normalize(raw: String?): String = WidgetAppearanceStore.normalizeMode(raw)
 
-    fun read(context: Context): String {
-        val prefs = context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return normalize(prefs.getString(KEY_GLASS_MODE, MODE_AUTO))
-    }
+    fun read(context: Context): String = WidgetAppearanceStore.readMode(context)
 
-    fun write(context: Context, rawMode: String?): String {
-        val mode = normalize(rawMode)
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_GLASS_MODE, mode)
-            .commit()
-        return mode
-    }
+    fun write(context: Context, rawMode: String?): String =
+        WidgetAppearanceStore.writeMode(context, rawMode)
 
-    fun resolveIsDark(context: Context): Boolean = when (read(context)) {
-        MODE_DARK -> true
-        MODE_LIGHT -> false
-        else -> {
-            val night = context.resources.configuration.uiMode and
-                android.content.res.Configuration.UI_MODE_NIGHT_MASK
-            night == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        }
-    }
+    fun resolveIsDark(context: Context): Boolean =
+        WidgetThemeResolver.resolve(context).isDarkBackground
 }
 
 /**

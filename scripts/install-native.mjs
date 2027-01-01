@@ -36,9 +36,11 @@ if (existsSync('android')) {
     '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
     '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
     '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
+    '<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />',
+    '<uses-permission android:name="android.permission.VIBRATE" />',
+    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
     '<uses-permission android:name="android.permission.WAKE_LOCK" />',
-    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
-    '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
   ];
   for (const perm of permissions) {
     const nameMatch = perm.match(/android:name="([^"]+)"/)[1];

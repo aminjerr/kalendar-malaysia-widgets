@@ -5,10 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KALENDAR MALAYSIA, Cuti Umum, Cuti Sekolah & Waktu Solat JAKIM</title>
 <meta name="description" content="Kalendar Malaysia lengkap: cuti umum persekutuan & negeri, cuti sekolah KPM, tarikh Hijri dan waktu solat rasmi JAKIM e-Solat.">
-<meta name="theme-color" content="#0b2a6b">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <script>
-/* Tetapkan tema & bahasa sebelum CSS dilukis, elak flash cerah/gelap. */
+/* Tetapkan tema, bar sistem & bahasa sebelum CSS dilukis, elak flash biru/cerah/gelap. */
+function _kmResolveBarColors(style, dark) {
+  if (style === 'classic') return dark ? { status: '#070d21', nav: '#070d21' } : { status: '#eef2fb', nav: '#eef2fb' };
+  return dark ? { status: '#000000', nav: '#000000' } : { status: '#f2f2f7', nav: '#f2f2f7' };
+}
+function _kmSyncSystemBars(style, dark) {
+  var c = _kmResolveBarColors(style, dark);
+  var metas = document.querySelectorAll('meta[name="theme-color"]');
+  for (var i = 0; i < metas.length; i++) {
+    metas[i].removeAttribute('media');
+    metas[i].content = c.status;
+  }
+  try {
+    if (window.AndroidSystemBars && typeof window.AndroidSystemBars.sync === 'function') {
+      window.AndroidSystemBars.sync(c.status, c.nav, dark);
+    }
+  } catch (e) {}
+}
 try {
   var _kmS = JSON.parse(localStorage.getItem('km_settings') || '{}');
   var _kmDark = _kmS.theme === 'dark' || ((_kmS.theme || 'system') === 'system' &&
@@ -17,9 +35,7 @@ try {
   document.documentElement.dataset.theme = _kmDark ? 'dark' : 'light';
   document.documentElement.dataset.style = _kmStyle;
   document.documentElement.lang = _kmS.lang === 'en' ? 'en' : 'ms';
-  document.querySelector('meta[name="theme-color"]').content = _kmStyle === 'ios'
-    ? (_kmDark ? '#000000' : '#f2f2f7')
-    : (_kmDark ? '#070d21' : '#0b2a6b');
+  _kmSyncSystemBars(_kmStyle, _kmDark);
 } catch (e) { document.documentElement.dataset.theme = 'light'; document.documentElement.dataset.style = 'ios'; }
 </script>
 <link rel="manifest" href="manifest.json">
@@ -37,15 +53,17 @@ try {
   --blue:#0b2a6b; --blue2:#1450c8; --sky:#2f7bff; --amber:#f5b301; --red:#e0393e;
   --orange:#f07d18; --school:#f2b705; --green:#0e9f6e; --purple:#7c4dff; --teal:#00a3a3;
   --bg:#eef2fb; --card:#ffffff; --ink:#101a33; --muted:#64709a; --line:#dde4f5;
+  --status-bar:#eef2fb; --nav-bar:#eef2fb;
   --shadow:0 4px 16px rgba(11,42,107,.08); --radius:16px;
   --safe-t:env(safe-area-inset-top,0px); --safe-r:env(safe-area-inset-right,0px);
   --safe-b:env(safe-area-inset-bottom,0px); --safe-l:env(safe-area-inset-left,0px);
 }
 [data-theme="dark"]{
   --bg:#070d21; --card:#101a38; --ink:#eef2ff; --muted:#93a2cf; --line:#22315f;
+  --status-bar:#070d21; --nav-bar:#070d21;
   --shadow:0 10px 30px rgba(0,0,0,.45);
 }
-*{box-sizing:border-box} html{scroll-behavior:smooth}
+*{box-sizing:border-box} html{scroll-behavior:smooth;background:var(--status-bar)}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent}
 h2{font-size:1.12rem;margin:0} h3{font-size:.98rem;margin:18px 0 8px}
@@ -836,12 +854,14 @@ main::-webkit-scrollbar{display:none}
   --blue:#007aff; --blue2:#007aff; --sky:#34aadc; --amber:#ff9500; --red:#ff3b30;
   --orange:#ff9500; --school:#ffcc00; --green:#34c759; --purple:#af52de; --teal:#30b0c7;
   --bg:#f2f2f7; --card:#ffffff; --ink:#000000; --muted:rgba(60,60,67,.66); --line:rgba(60,60,67,.13);
+  --status-bar:#f2f2f7; --nav-bar:#f2f2f7;
   --shadow:0 2px 14px rgba(0,0,0,.05); --radius:20px;
 }
 [data-style="ios"][data-theme="dark"]{
   --blue:#0a84ff; --blue2:#0a84ff; --sky:#64d2ff; --amber:#ffd60a; --red:#ff453a;
   --orange:#ff9f0a; --school:#ffd60a; --green:#30d158; --purple:#bf5af2; --teal:#40c8e0;
   --bg:#000000; --card:#1c1c1e; --ink:#ffffff; --muted:rgba(235,235,245,.62); --line:rgba(255,255,255,.11);
+  --status-bar:#000000; --nav-bar:#000000;
   --shadow:0 8px 28px rgba(0,0,0,.42);
 }
 [data-style="ios"] body{
@@ -3157,7 +3177,7 @@ const I18N = {
     gpsConfirm:(z,a)=>`Zon terdekat dikesan: ${z}, ${a}. Tukar zon waktu solat?`,
     manualInstall:'Android/komputer: buka menu ⋮ atau ikon install pada bar alamat, kemudian pilih “Install app / Tambah ke Skrin Utama”.',
     installHow:'Cara Pasang',
-    installIosNote:'iPhone/iPad tiada butang install automatik. App ini dipasang melalui menu Kongsi.',
+    installIosNote:'iPhone/iPad tiada butang install automatik. Pasang PWA ini melalui menu Kongsi (PWA sahaja — tidak termasuk widget atau azan).',
     installInApp:'Link ini dibuka dalam app lain. Pilihan install selalunya tiada di sini.',
     installOpenSafari:'Buka link yang sama dalam Safari. Cari menu ••• dan pilih “Buka dalam Safari / Open in Safari” jika ada; jika tiada, salin link dan tampal dalam Safari.',
     installShareSafari:'Dalam Safari, tekan ••• di sebelah alamat web, kemudian Kongsi / Share. Jika ikon Kongsi nampak, tekan ikon itu terus.',
@@ -3187,7 +3207,7 @@ const I18N = {
     notifyDeniedStatus:'Status: kebenaran notifikasi ditolak. Hidupkan semula dalam tetapan pelayar atau tetapan app peranti untuk menerima peringatan.',
     notifyDefault:'Status: kebenaran notifikasi belum diminta. Hidupkan mana-mana peringatan di bawah dan benarkan apabila diminta.',
     notifyUnsupported:'Status: pelayar ini tidak menyokong notifikasi web. Countdown dalam app tetap berfungsi.',
-    notifyIosHint:'Pada iPhone/iPad, pasang app ke skrin utama dahulu, kemudian hidupkan peringatan dari app yang dipasang.',
+    notifyIosHint:'Pada iPhone/iPad, pasang PWA ke skrin utama dahulu untuk peringatan pelayar (tidak termasuk widget atau azan latar belakang).',
     cacheStale:'Gagal mengemas kini, data tersimpan dipaparkan.',
     catPersonal:'Peribadi', catWork:'Kerja', catFamily:'Keluarga', catTravel:'Perjalanan', catHealth:'Kesihatan', catOther:'Lain-lain',
     repNone:'Tidak berulang', repDaily:'Setiap hari', repWeekly:'Setiap minggu', repMonthly:'Setiap bulan', repYearly:'Setiap tahun',
@@ -3265,7 +3285,7 @@ const I18N = {
     gpsConfirm:(z,a)=>`Nearest zone detected: ${z}, ${a}. Switch prayer zone?`,
     manualInstall:'Android/computer: open the ⋮ menu or the install icon in the address bar, then choose “Install app / Add to Home Screen”.',
     installHow:'How to Install',
-    installIosNote:'iPhone/iPad has no automatic install button. This app is installed through the Share menu.',
+    installIosNote:'iPhone/iPad has no automatic install button. Install this PWA through the Share menu (PWA only — excludes widgets and azan).',
     installInApp:'This link is open inside another app. The install option is usually missing here.',
     installOpenSafari:'Open the same link in Safari. Look for the ••• menu and choose “Open in Safari” if available; otherwise copy the link and paste it into Safari.',
     installShareSafari:'In Safari, tap ••• beside the web address, then Share. If the Share icon is visible, tap it directly.',
@@ -3295,7 +3315,7 @@ const I18N = {
     notifyDeniedStatus:'Status: notification permission denied. Turn it back on in your browser or device app settings to receive reminders.',
     notifyDefault:'Status: notification permission not requested yet. Turn on any reminder below and allow it when asked.',
     notifyUnsupported:'Status: this browser does not support web notifications. The in-app countdown still works.',
-    notifyIosHint:'On iPhone/iPad, install the app to the home screen first, then enable reminders from the installed app.',
+    notifyIosHint:'On iPhone/iPad, install the PWA to the home screen first for browser reminders (excludes widgets and background azan).',
     cacheStale:'Update failed, showing saved data.',
     catPersonal:'Personal', catWork:'Work', catFamily:'Family', catTravel:'Travel', catHealth:'Health', catOther:'Other',
     repNone:'Does not repeat', repDaily:'Every day', repWeekly:'Every week', repMonthly:'Every month', repYearly:'Every year',
@@ -4129,7 +4149,7 @@ function renderMore() {
       svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v16l-5-4-5 4z"/></svg>' },
     { id:'planner', title:t('planner'), sub:`${pDone}/${pTotal} ${t('plDone')}`, bg:'linear-gradient(135deg,#7c3aed,#8b5cf6)',
       svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 9.5l1.5 1.5 3-3M8.5 15l1.5 1.5 3-3M15 9.5h2M15 15h2"/></svg>' },
-    { id:'widgets', title:t('widgets'), sub:'Android & iOS', bg:'linear-gradient(135deg,#d97706,#f59e0b)',
+    { id:'widgets', title:t('widgets'), sub:'Pasang widget Android', bg:'linear-gradient(135deg,#d97706,#f59e0b)',
       svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/></svg>' },
     { id:'settings', title:t('settings'), sub:`${stateName(S.state)}`, bg:'linear-gradient(135deg,#475569,#64748b)',
       svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 4.5V7M12 17v2.5M4.5 12H7M17 12h2.5M6.7 6.7l1.8 1.8M15.5 15.5l1.8 1.8M17.3 6.7l-1.8 1.8M8.5 15.5l-1.8 1.8"/></svg>' }
@@ -5100,9 +5120,7 @@ function applyTheme() {
   const style = S.style === 'classic' ? 'classic' : 'ios';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.dataset.style = style;
-  document.querySelector('meta[name="theme-color"]').content = style === 'ios'
-    ? (dark ? '#000000' : '#f2f2f7')
-    : (dark ? '#070d21' : '#0b2a6b');
+  if (typeof _kmSyncSystemBars === 'function') _kmSyncSystemBars(style, dark);
   if (typeof view !== 'undefined' && view === 'widgets' && typeof renderWidgets === 'function') renderWidgets();
 }
 function applyLang() {
