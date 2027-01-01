@@ -15,6 +15,7 @@ import com.getcapacitor.annotation.PermissionCallback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import my.kalendarmalaysia.app.widget.GlassModeStore
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
 import my.kalendarmalaysia.app.widget.WidgetRepository
@@ -57,6 +58,37 @@ class KalendarWidgetPlugin : Plugin() {
             val json = WidgetRepository.readRaw(context)
             call.resolve(JSObject().put("json", json ?: JSONObject_NIL))
         }
+    }
+
+    @PluginMethod
+    fun setGlassMode(call: PluginCall) {
+        val raw = call.getString("mode") ?: GlassModeStore.MODE_AUTO
+        val saved = GlassModeStore.write(context, raw)
+        val isDark = GlassModeStore.resolveIsDark(context)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                WidgetRefreshManager.updateAll(context)
+                call.resolve(
+                    JSObject()
+                        .put("ok", true)
+                        .put("mode", saved)
+                        .put("isDark", isDark)
+                )
+            } catch (e: Exception) {
+                call.reject("setGlassMode failed: ${e.message}")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun getGlassMode(call: PluginCall) {
+        val mode = GlassModeStore.read(context)
+        val isDark = GlassModeStore.resolveIsDark(context)
+        call.resolve(
+            JSObject()
+                .put("mode", mode)
+                .put("isDark", isDark)
+        )
     }
 
     @PluginMethod

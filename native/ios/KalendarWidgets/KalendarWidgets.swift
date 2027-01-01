@@ -348,6 +348,85 @@ struct HolidayWidget: Widget {
     }
 }
 
+/* ---------------- Widget 5: day planner ---------------- */
+
+struct PlannerView: View {
+    @Environment(\.widgetFamily) var family
+    let entry: KalendarEntry
+
+    private func catColor(_ cat: String) -> Color {
+        switch cat {
+        case "work": return Color(red: 0.302, green: 0.639, blue: 1)
+        case "ibadah": return Color(red: 0.180, green: 0.800, blue: 0.443)
+        default: return Color(red: 0.702, green: 0.533, blue: 1)
+        }
+    }
+
+    var body: some View {
+        Group {
+            if let s = entry.snapshot {
+                let pl = s.planner
+                let maxTasks = family == .systemLarge ? 5 : (family == .systemMedium ? 3 : 2)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(s.en ? "DAY PLANNER" : "PERANCANG HARIAN")
+                            .font(.caption2.bold()).foregroundColor(.kmMuted)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        if let pl, pl.total > 0 {
+                            Text("\(pl.completed)/\(pl.total)")
+                                .font(.caption2.bold()).foregroundColor(.kmGold)
+                        }
+                    }
+                    if let pl, !pl.tasks.isEmpty {
+                        ForEach(Array(pl.tasks.prefix(maxTasks).enumerated()), id: \.offset) { _, tk in
+                            HStack(spacing: 5) {
+                                Text(tk.done ? "✓" : "○")
+                                    .font(.caption.bold())
+                                    .foregroundColor(tk.done ? .kmMuted : catColor(tk.category))
+                                Text(tk.title)
+                                    .font(.caption)
+                                    .strikethrough(tk.done)
+                                    .foregroundColor(tk.done ? .kmMuted : .white)
+                                    .lineLimit(1)
+                            }
+                        }
+                        if family == .systemLarge, let note = pl.notePreview, !note.isEmpty {
+                            Spacer(minLength: 4)
+                            Text("“\(note)”")
+                                .font(.caption2)
+                                .foregroundColor(.kmMuted)
+                                .lineLimit(2)
+                        }
+                    } else {
+                        Text(s.en ? "No tasks for today" : "Tiada tugas hari ini")
+                            .font(.subheadline.bold()).foregroundColor(.white)
+                        Text(s.en ? "Tap to add your checklist" : "Ketik untuk tambah senarai tugas")
+                            .font(.caption2).foregroundColor(.kmMuted)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity,
+                       alignment: .topLeading)
+            } else { EmptyView() }
+        }
+        .containerBackground(bg(false), for: .widget)
+        .widgetURL(URL(string: "kalendar://planner"))
+    }
+}
+
+struct PlannerWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "KalendarPlanner",
+                            provider: KalendarProvider()) { entry in
+            PlannerView(entry: entry)
+        }
+        .configurationDisplayName("Perancang Harian")
+        .description("Senarai tugas harian, kemajuan dan nota refleksi.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    }
+}
+
 @main
 struct KalendarWidgets: WidgetBundle {
     var body: some Widget {
@@ -355,5 +434,6 @@ struct KalendarWidgets: WidgetBundle {
         PrayerWidget()
         MonthWidget()
         HolidayWidget()
+        PlannerWidget()
     }
 }

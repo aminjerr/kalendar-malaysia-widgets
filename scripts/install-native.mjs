@@ -61,25 +61,65 @@ if (existsSync('android')) {
             </intent-filter>
         </activity>`),
     'AndroidManifest kalendar:// deep link');
+  // Companion WidgetSettingsActivity with deep link kalendarwidget://settings
+  patchOnce(manifest, 'WidgetSettingsActivity',
+    s => s.replace('</application>', `        <activity
+            android:name=".WidgetSettingsActivity"
+            android:exported="true"
+            android:label="Tetapan Widget"
+            android:configChanges="uiMode|orientation|screenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kalendarwidget" android:host="settings" />
+            </intent-filter>
+        </activity>
+    </application>`),
+    'AndroidManifest WidgetSettingsActivity + kalendarwidget://settings');
 
-  // Launcher icon (legacy + adaptive foreground) from KALENDAR MALAYSIA branding.
-  const iconSrc = existsSync('pwa-source/icon-512.png') ? 'pwa-source/icon-512.png'
-    : (existsSync('native/android/app/src/main/res/drawable-nodpi/ic_launcher_kalendar.png')
-      ? 'native/android/app/src/main/res/drawable-nodpi/ic_launcher_kalendar.png'
-      : (existsSync('www/icon-512.png') ? 'www/icon-512.png' : null));
-  if (iconSrc) {
-    for (const density of ['mipmap-mdpi','mipmap-hdpi','mipmap-xhdpi','mipmap-xxhdpi','mipmap-xxxhdpi']) {
-      const dir = join('android/app/src/main/res', density);
-      mkdirSync(dir, { recursive: true });
-      cpSync(iconSrc, join(dir, 'ic_launcher.png'));
-      cpSync(iconSrc, join(dir, 'ic_launcher_round.png'));
-      cpSync(iconSrc, join(dir, 'ic_launcher_foreground.png'));
-    }
-    // Remove default Capacitor drawable background if present so adaptive icon uses @color/ic_launcher_background.
-    const capBg = 'android/app/src/main/res/drawable/ic_launcher_background.xml';
-    if (existsSync(capBg)) rmSync(capBg);
-    console.log(`Copied app icon (legacy + adaptive) from ${iconSrc} to mipmap-*`);
+  // Remove ALL default Capacitor template launcher icons (including the blue "X" vector
+  // in drawable-v24/ic_launcher_foreground.xml and any white grid background / monochrome / .webp).
+  const staleFiles = [
+    'android/app/src/main/res/drawable/ic_launcher_background.xml',
+    'android/app/src/main/res/drawable/ic_launcher_foreground.xml',
+    'android/app/src/main/res/drawable/ic_launcher_monochrome.xml',
+    'android/app/src/main/res/drawable-v24/ic_launcher_background.xml',
+    'android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml',
+    'android/app/src/main/res/drawable-v24/ic_launcher_monochrome.xml',
+    'android/app/src/main/res/mipmap-anydpi-v33/ic_launcher.xml',
+    'android/app/src/main/res/mipmap-anydpi-v33/ic_launcher_round.xml',
+  ];
+  for (const d of ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi']) {
+    staleFiles.push(
+      `android/app/src/main/res/mipmap-${d}/ic_launcher.webp`,
+      `android/app/src/main/res/mipmap-${d}/ic_launcher_round.webp`,
+      `android/app/src/main/res/mipmap-${d}/ic_launcher_foreground.webp`,
+      `android/app/src/main/res/mipmap-${d}/ic_launcher_background.webp`,
+      `android/app/src/main/res/mipmap-${d}/ic_launcher_monochrome.webp`,
+    );
   }
+  for (const f of staleFiles) {
+    if (existsSync(f)) {
+      rmSync(f);
+      console.log('removed default template icon:', f);
+    }
+  }
+  // Re-copy our PWA-sourced res/ after cleanup so nothing can be shadowed.
+  cpSync('native/android/app/src/main/res', 'android/app/src/main/res', { recursive: true, force: true });
+  console.log('installed PWA-sourced launcher icons from native/android/assets/icon-source.png');
+
+  // Ensure AndroidManifest <application> explicitly points to @mipmap/ic_launcher & @mipmap/ic_launcher_round.
+  patchOnce(manifest, 'android:icon="@mipmap/ic_launcher"',
+    s => s.includes('android:icon=')
+      ? s.replace(/android:icon="[^"]*"/, 'android:icon="@mipmap/ic_launcher"')
+      : s.replace('<application', '<application android:icon="@mipmap/ic_launcher"'),
+    'AndroidManifest android:icon=@mipmap/ic_launcher');
+  patchOnce(manifest, 'android:roundIcon="@mipmap/ic_launcher_round"',
+    s => s.includes('android:roundIcon=')
+      ? s.replace(/android:roundIcon="[^"]*"/, 'android:roundIcon="@mipmap/ic_launcher_round"')
+      : s.replace('<application', '<application android:roundIcon="@mipmap/ic_launcher_round"'),
+    'AndroidManifest android:roundIcon=@mipmap/ic_launcher_round');
 
   // minSdk 26 for java.time.
   const vars = 'android/variables.gradle';

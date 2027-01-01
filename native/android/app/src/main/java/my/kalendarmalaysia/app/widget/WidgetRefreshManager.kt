@@ -1,12 +1,16 @@
 package my.kalendarmalaysia.app.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import androidx.glance.appwidget.updateAll
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -20,11 +24,50 @@ import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 object WidgetRefreshManager {
+    private val RECEIVER_CLASSES = listOf(
+        DailyWidgetReceiver::class.java,
+        PrayerWidgetReceiver::class.java,
+        MonthWidgetReceiver::class.java,
+        HolidayWidgetReceiver::class.java,
+        PlannerWidgetReceiver::class.java
+    )
+
     suspend fun updateAll(context: Context) {
-        DailyWidget().updateAll(context)
-        PrayerWidget().updateAll(context)
-        MonthWidget().updateAll(context)
-        HolidayWidget().updateAll(context)
+        val appCtx = context.applicationContext
+        DailyWidget().updateAll(appCtx)
+        PrayerWidget().updateAll(appCtx)
+        MonthWidget().updateAll(appCtx)
+        HolidayWidget().updateAll(appCtx)
+        PlannerWidget().updateAll(appCtx)
+        broadcastAppWidgetUpdate(appCtx)
+    }
+
+    /** Explicitly notify every installed appWidgetId across all widget providers. */
+    fun broadcastAppWidgetUpdate(context: Context) {
+        val appCtx = context.applicationContext
+        val mgr = AppWidgetManager.getInstance(appCtx) ?: return
+        RECEIVER_CLASSES.forEach { cls ->
+            val cn = ComponentName(appCtx, cls)
+            val ids = mgr.getAppWidgetIds(cn)
+            if (ids.isNotEmpty()) {
+                val intent = Intent(appCtx, cls).apply {
+                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                }
+                appCtx.sendBroadcast(intent)
+            }
+        }
+    }
+
+    /** Trigger a one-time JAKIM refresh right after zone change in APK settings. */
+    fun triggerImmediateRefresh(context: Context) {
+        val req = OneTimeWorkRequestBuilder<PrayerRefreshWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED).build()
+            )
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueue(req)
     }
 
     /** Battery-friendly: one periodic job, network required, 6-hourly.
@@ -46,8 +89,8 @@ object WidgetRefreshManager {
 }
 
 /** Refreshes prayerDays directly from official JAKIM e-Solat for the zone
-    chosen in the app. On any failure the last valid snapshot is kept and
-    its original updated-at time stays visible in the widget. */
+    chosen in the APK WidgetSettingsActivity (falling back to snapshot zone).
+    On any failure the last valid snapshot is kept and its updated-at stays visible. */
 class PrayerRefreshWorker(
     context: Context, params: WorkerParameters
 ) : CoroutineWorker(context, params) {
@@ -56,7 +99,9 @@ class PrayerRefreshWorker(
         val raw = WidgetRepository.readRaw(applicationContext)
             ?: return Result.success() // app not opened yet; nothing to refresh
         val snapshot = parseSnapshot(raw) ?: return Result.success()
-        val zone = snapshot.zoneCode
+        val storedZone = WidgetLocationStore.readZone(applicationContext)
+        val storedState = WidgetLocationStore.stateByCode(WidgetLocationStore.readState(applicationContext))
+        val zone = if (Regex("^[A-Z]{3}\\d{2}$").matches(storedZone)) storedZone else snapshot.zoneCode
         if (!Regex("^[A-Z]{3}\\d{2}$").matches(zone)) return Result.success()
 
         val today = LocalDate.now(MYT)
@@ -103,6 +148,13 @@ class PrayerRefreshWorker(
             if (days.length() == 0) return Result.retry()
 
             val merged = JSONObject(raw)
+            val zoneInfo = WidgetLocationStore.zoneByCode(zone)
+            val loc = merged.optJSONObject("location") ?: JSONObject().also { merged.put("location", it) }
+            loc.put("stateCode", storedState.code)
+            loc.put("stateName", storedState.nameMs)
+            loc.put("zoneCode", zoneInfo.code)
+            loc.put("zoneName", zoneInfo.name.split(",")[0].trim())
+            loc.put("schoolGroup", storedState.schoolGroup)
             merged.put("prayerDays", days)
             merged.getJSONObject("status").apply {
                 put("prayerUpdatedAt", Instant.now().toString())

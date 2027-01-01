@@ -55,6 +55,15 @@ struct WidgetSnapshot: Decodable {
         let lastUpdatedAt: String; let prayerUpdatedAt: String?
         let prayerSource: String; let prayerZone: String
     }
+    struct PlannerTask: Decodable {
+        let id: String; let title: String
+        let category: String; let priority: String
+        let done: Bool
+    }
+    struct Planner: Decodable {
+        let date: String; let total: Int; let completed: Int
+        let tasks: [PlannerTask]; let notePreview: String?
+    }
 
     let schemaVersion: Int
     let generatedAt: String
@@ -66,6 +75,7 @@ struct WidgetSnapshot: Decodable {
     let month: Month
     let upcomingHolidays: [Holiday]
     let upcomingSchoolBreaks: [SchoolBreak]
+    let planner: Planner?
     let status: Status
 
     var en: Bool { language == "en" }

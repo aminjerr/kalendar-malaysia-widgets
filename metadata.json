@@ -1,5 +1,8 @@
 {
   "name": "KALENDAR MALAYSIA",
   "description": "Kalendar Malaysia lengkap: cuti umum persekutuan & negeri, cuti sekolah KPM, tarikh Hijri dan waktu solat rasmi JAKIM e-Solat.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

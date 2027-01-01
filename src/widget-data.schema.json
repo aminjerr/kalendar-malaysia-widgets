@@ -100,6 +100,69 @@
     "personalUpcoming": {
       "type": "array"
     },
+    "planner": {
+      "type": "object",
+      "required": [
+        "date",
+        "total",
+        "completed",
+        "tasks"
+      ],
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "category",
+              "priority",
+              "done"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "category": {
+                "enum": [
+                  "work",
+                  "personal",
+                  "ibadah"
+                ]
+              },
+              "priority": {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "done": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "notePreview": {
+          "type": "string"
+        }
+      }
+    },
     "status": {
       "type": "object",
       "required": [

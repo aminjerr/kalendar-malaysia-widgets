@@ -728,6 +728,35 @@
       "startTime": "09:00"
     }
   ],
+  "planner": {
+    "date": "2026-12-20",
+    "total": 3,
+    "completed": 1,
+    "tasks": [
+      {
+        "id": "sample-1",
+        "title": "Sediakan laporan mingguan projek",
+        "category": "work",
+        "priority": "high",
+        "done": false
+      },
+      {
+        "id": "sample-2",
+        "title": "Baca Al-Kahfi / zikir pagi",
+        "category": "ibadah",
+        "priority": "medium",
+        "done": false
+      },
+      {
+        "id": "sample-3",
+        "title": "Beli barang dapur hujung minggu",
+        "category": "personal",
+        "priority": "low",
+        "done": true
+      }
+    ],
+    "notePreview": "Fokus siapkan laporan sebelum jam 12 tengah hari."
+  },
   "status": {
     "lastUpdatedAt": "2026-12-20T06:42:47.685Z",
     "prayerUpdatedAt": "2026-12-20T00:00:00.000Z",

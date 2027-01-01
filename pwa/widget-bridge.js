@@ -120,6 +120,20 @@
     personalUpcoming.sort(function (a, b) { return a.date.localeCompare(b.date); });
 
     var prayer = prayerSnapshot(today);
+    var pAll = (typeof store !== 'undefined' ? store.get('planner', {}) : {}) || {};
+    var pDay = pAll[today] || { tasks: [], note: '' };
+    var pRank = { high: 0, medium: 1, low: 2 };
+    var pTasks = (Array.isArray(pDay.tasks) ? pDay.tasks : []).slice().sort(function (a, b) {
+      if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+      if (a.startHour && b.startHour && a.startHour !== b.startHour) {
+        return a.startHour.localeCompare(b.startHour);
+      }
+      var pa = pRank[a.priority] != null ? pRank[a.priority] : 1;
+      var pb = pRank[b.priority] != null ? pRank[b.priority] : 1;
+      return pa !== pb ? pa - pb : (a.createdAt || 0) - (b.createdAt || 0);
+    });
+    var pCompleted = pTasks.filter(function (x) { return !!x.done; }).length;
+    var pNote = typeof pDay.note === 'string' ? pDay.note.trim() : '';
     var generatedAt = new Date().toISOString();
     return {
       schemaVersion: 1,
@@ -150,6 +164,22 @@
       upcomingHolidays: holidays,
       upcomingSchoolBreaks: school,
       personalUpcoming: personalUpcoming.slice(0, 5),
+      planner: {
+        date: today,
+        total: pTasks.length,
+        completed: pCompleted,
+        tasks: pTasks.slice(0, 6).map(function (tk) {
+          var rawTitle = String(tk.title || '');
+          return {
+            id: String(tk.id || ''),
+            title: tk.startHour ? (tk.startHour + ' · ' + rawTitle) : rawTitle,
+            category: ['work','personal','ibadah'].indexOf(tk.category) >= 0 ? tk.category : 'personal',
+            priority: ['high','medium','low'].indexOf(tk.priority) >= 0 ? tk.priority : 'medium',
+            done: !!tk.done
+          };
+        }),
+        notePreview: pNote ? pNote.slice(0, 120) : undefined
+      },
       status: { lastUpdatedAt: generatedAt, prayerUpdatedAt: prayer.updatedAt,
                 prayerSource: prayer.source, prayerZone: S.zone },
       notify: {
@@ -187,7 +217,7 @@
   var origSet = store.set.bind(store);
   store.set = function (k, v) {
     origSet(k, v);
-    if (k === 'settings' || k === 'events' || k.indexOf('prayer_') === 0) {
+    if (k === 'settings' || k === 'events' || k === 'planner' || k.indexOf('prayer_') === 0) {
       sync('store:' + k);
     }
   };
@@ -198,7 +228,7 @@
       var view = u.searchParams.get('view') ||
         (u.protocol === 'kalendar:' ? u.hostname || u.pathname.replace(/\//g, '') : '');
       if (['home','calendar','agenda','holidays','school','prayer',
-           'ramadan','events'].indexOf(view) >= 0) go(view);
+           'ramadan','events','planner'].indexOf(view) >= 0) go(view);
     } catch (e) {}
   }
 

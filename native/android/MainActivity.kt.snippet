@@ -1,12 +1,16 @@
 package my.kalendarmalaysia.app
 
+import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.webkit.JavascriptInterface
 import androidx.core.view.WindowCompat
 import com.getcapacitor.BridgeActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import my.kalendarmalaysia.app.widget.GlassModeStore
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
 
@@ -14,6 +18,11 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(KalendarWidgetPlugin::class.java)
         super.onCreate(savedInstanceState)
+
+        if (handleWidgetSettingsIntent(intent)) return
+
+        // Direct JavascriptInterface bridge retained for backwards compatibility
+        bridge?.webView?.addJavascriptInterface(GlassModeJsBridge(), "AndroidGlass")
 
         // Match native system bars to the KALENDAR MALAYSIA navy identity.
         window.statusBarColor = Color.parseColor("#0B2A6B")
@@ -26,7 +35,48 @@ class MainActivity : BridgeActivity() {
         PrayerNotificationScheduler.ensureChannel(this)
         WidgetRefreshManager.schedule(this)
         CoroutineScope(Dispatchers.IO).launch {
+            WidgetRefreshManager.updateAll(this@MainActivity)
             PrayerNotificationScheduler.reschedule(this@MainActivity)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleWidgetSettingsIntent(intent)
+    }
+
+    private fun handleWidgetSettingsIntent(intent: Intent?): Boolean {
+        val data = intent?.data ?: return false
+        if (data.scheme == "kalendarwidget" && data.host == "settings") {
+            startActivity(Intent(this, WidgetSettingsActivity::class.java))
+            return true
+        }
+        return false
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (GlassModeStore.read(this) == GlassModeStore.MODE_AUTO) {
+            CoroutineScope(Dispatchers.IO).launch {
+                WidgetRefreshManager.updateAll(this@MainActivity)
+            }
+        }
+    }
+
+    inner class GlassModeJsBridge {
+        @JavascriptInterface
+        fun setGlassMode(mode: String?): String {
+            val saved = GlassModeStore.write(this@MainActivity, mode)
+            CoroutineScope(Dispatchers.IO).launch {
+                WidgetRefreshManager.updateAll(this@MainActivity)
+            }
+            return saved
+        }
+
+        @JavascriptInterface
+        fun getGlassMode(): String = GlassModeStore.read(this@MainActivity)
+
+        @JavascriptInterface
+        fun isGlassDark(): Boolean = GlassModeStore.resolveIsDark(this@MainActivity)
     }
 }

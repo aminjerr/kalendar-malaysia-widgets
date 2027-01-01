@@ -23,6 +23,21 @@ for (const d of data.prayerDays || []) {
 if (!['live','cache','none'].includes(data.status?.prayerSource)) {
   errs.push('status.prayerSource invalid');
 }
+if (data.planner) {
+  if (typeof data.planner.date !== 'string') errs.push('planner.date must be string');
+  if (typeof data.planner.total !== 'number' || data.planner.total < 0) errs.push('planner.total invalid');
+  if (typeof data.planner.completed !== 'number' || data.planner.completed < 0) errs.push('planner.completed invalid');
+  if (!Array.isArray(data.planner.tasks)) {
+    errs.push('planner.tasks must be array');
+  } else {
+    for (const tk of data.planner.tasks) {
+      if (!tk.id || !tk.title) errs.push('planner task missing id/title');
+      if (!['work','personal','ibadah'].includes(tk.category)) errs.push(`bad planner category ${tk.category}`);
+      if (!['high','medium','low'].includes(tk.priority)) errs.push(`bad planner priority ${tk.priority}`);
+      if (typeof tk.done !== 'boolean') errs.push('planner task done must be boolean');
+    }
+  }
+}
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
 console.log('Snapshot OK:', data.location.zoneCode, data.today.date,
   `${data.prayerDays.length} prayer days`);

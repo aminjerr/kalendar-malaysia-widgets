@@ -10,6 +10,25 @@ export interface WidgetPrayerDay {
   hijri?: string;
 }
 
+export type PlannerCategory = 'work' | 'personal' | 'ibadah';
+export type PlannerPriority = 'high' | 'medium' | 'low';
+
+export interface WidgetPlannerTask {
+  id: string;
+  title: string;
+  category: PlannerCategory;
+  priority: PlannerPriority;
+  done: boolean;
+}
+
+export interface WidgetPlanner {
+  date: string; // YYYY-MM-DD, Asia/Kuala_Lumpur
+  total: number;
+  completed: number;
+  tasks: WidgetPlannerTask[]; // sorted by incomplete first, then priority
+  notePreview?: string;
+}
+
 export interface WidgetData {
   schemaVersion: 1;
   generatedAt: string;
@@ -39,6 +58,7 @@ export interface WidgetData {
   upcomingSchoolBreaks: { title: string; date: string; end: string;
     daysUntil: number; group: 'A' | 'B' }[];
   personalUpcoming: { title: string; date: string; startTime: string | null }[];
+  planner?: WidgetPlanner;
   status: { lastUpdatedAt: string; prayerUpdatedAt: string | null;
             prayerSource: 'live' | 'cache' | 'none'; prayerZone: string };
 }
@@ -46,6 +66,8 @@ export interface WidgetData {
 export interface KalendarWidgetPlugin {
   syncData(options: { json: string }): Promise<{ ok: boolean }>;
   getData(): Promise<{ json: string | null }>;
+  setGlassMode(options: { mode: 'auto' | 'cerah' | 'gelap' }): Promise<{ ok: boolean; mode: string; isDark: boolean }>;
+  getGlassMode(): Promise<{ mode: 'auto' | 'cerah' | 'gelap'; isDark: boolean }>;
 }
 
 export const KalendarWidget =

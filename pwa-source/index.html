@@ -744,28 +744,28 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent;touch-action:ma
 body:has(#offlineBar:not([hidden])) .app-header{top:auto;padding-top:10px}
 main{
   flex:1 1 auto;min-height:0;width:100%;max-width:none;margin:0;
-  overflow:hidden;display:flex;flex-direction:column;align-items:center;
-  padding:10px calc(12px + var(--safe-r)) calc(68px + var(--safe-b)) calc(12px + var(--safe-l));
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;
+  display:flex;flex-direction:column;align-items:center;
+  padding:10px calc(12px + var(--safe-r)) calc(108px + var(--safe-b)) calc(12px + var(--safe-l));
 }
+main::-webkit-scrollbar{display:none}
 @media(min-width:1024px){
   main{
     margin-left:0;
-    padding:14px calc(20px + var(--safe-r)) 14px calc(264px + 20px + var(--safe-l));
+    padding:14px calc(20px + var(--safe-r)) 24px calc(264px + 20px + var(--safe-l));
   }
   .drawer-left{top:64px;bottom:0}
   body:has(#offlineBar:not([hidden])) .drawer-left{top:97px}
 }
 .view{
-  flex:1 1 auto;min-height:0;width:100%;max-width:1080px;
-  overflow:hidden;gap:10px;display:flex;flex-direction:column;
+  flex:0 0 auto;min-height:0;width:100%;max-width:1080px;
+  overflow:visible;gap:10px;display:flex;flex-direction:column;
 }
 .view[hidden]{display:none!important}
 .panel-scroll{
-  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
-  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-  scrollbar-width:none;
+  flex:0 0 auto;min-height:0;overflow:visible;
 }
-.panel-scroll::-webkit-scrollbar{display:none}
 .panel-tabs{
   flex:0 0 auto;display:flex;gap:4px;padding:4px;
   background:var(--card);border:1px solid var(--line);border-radius:14px;
@@ -778,30 +778,28 @@ main{
   transition:background .16s cubic-bezier(.16,1,.3,1),color .16s cubic-bezier(.16,1,.3,1);
 }
 .panel-tabs button.on{background:var(--blue2);color:#fff;box-shadow:0 4px 12px rgba(20,80,200,.24)}
-.tab-panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.tab-panel{flex:0 0 auto;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:visible}
 .tab-panel[hidden]{display:none!important}
 
-/* Fit long list cards inside the locked viewport with internal scroll */
+/* Single scroll container: let list cards expand naturally inside main */
 #view-agenda>.card,#view-holidays>.card,#view-school>.card,#view-events>.card{
-  flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+  flex:0 0 auto;min-height:0;display:flex;flex-direction:column;overflow:visible;
 }
-#agendaList,#holidayList,#schoolBox,#eventList{
-  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
-  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;
-  padding-bottom:6px;
+#cutiUmumPanel,#cutiSekolahPanel{
+  flex:0 0 auto;display:flex;flex-direction:column;overflow:visible;
 }
-#agendaList::-webkit-scrollbar,#holidayList::-webkit-scrollbar,
-#schoolBox::-webkit-scrollbar,#eventList::-webkit-scrollbar{display:none}
+#cutiUmumPanel[hidden],#cutiSekolahPanel[hidden]{display:none!important}
+#agendaList,#holidayList,#schoolBox,#schoolBoxCombined,#eventList{
+  flex:0 0 auto;overflow:visible;padding-bottom:4px;touch-action:pan-y;
+}
+#holidayNote{margin:0 0 8px!important;line-height:1.4}
 
 #view-home .tab-panel.scroll-y,
 #view-ramadan{
-  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
-  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  overflow:visible;
 }
-#view-home .tab-panel.scroll-y::-webkit-scrollbar,
-#view-ramadan::-webkit-scrollbar{display:none}
 
-/* Compact home cards so everything breathes cleanly inside 100dvh */
+/* Compact home cards so everything breathes cleanly */
 #view-home .hero{padding:13px 15px}
 #view-home .hero-date{font-size:1.18rem}
 #view-home .prayer-hero{padding:13px 14px}
@@ -810,31 +808,23 @@ main{
 #view-home .stat-card{padding:11px 12px}
 #view-home .salary-chip{margin-bottom:0;padding:10px 12px}
 
-/* Calendar panel split on desktop, tabs on mobile */
-.cal-split{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:hidden}
-#calMainCard{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+/* Calendar view: full 6-row grid visible, scrolls inside main */
+#view-calendar{overflow:visible;padding-bottom:0}
+.cal-split{flex:0 0 auto;display:flex;flex-direction:column;gap:12px;overflow:visible}
+#calMainCard{flex:0 0 auto;display:flex;flex-direction:column;overflow:visible}
 #monthCalendar,#yearCalendar{
-  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
-  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  flex:0 0 auto;overflow:visible;
 }
-#monthCalendar::-webkit-scrollbar,#yearCalendar::-webkit-scrollbar{display:none}
-#dayDetailCard{
-  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
-  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;
-}
-#dayDetailCard::-webkit-scrollbar{display:none}
+#dayDetailCard{display:none!important}
 @media(min-width:960px){
-  #calTabs{display:none}
-  .cal-split{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.95fr);align-items:stretch}
-  #calMainCard[hidden],#dayDetailCard[hidden]{display:flex!important;flex-direction:column}
+  .cal-split{display:flex;flex-direction:column;gap:12px}
 }
 
 /* Prayer view internal panel */
 #view-prayer .tab-panel[data-prayer-panel="table"]>.card{
-  flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+  flex:0 0 auto;min-height:0;display:flex;flex-direction:column;overflow:visible;
 }
-#view-prayer .table-wrap{flex:1 1 auto;min-height:0;max-height:none;scrollbar-width:none}
-#view-prayer .table-wrap::-webkit-scrollbar{display:none}
+#view-prayer .table-wrap{flex:0 0 auto;max-height:none;overflow-x:auto;overflow-y:visible;touch-action:pan-x pan-y}
 
 /* Ensure bottom nav never overflows horizontally */
 .bottom-nav{overflow:hidden}
@@ -1007,6 +997,902 @@ main{
   .panel-tabs button{min-height:36px;font-size:.78rem}
   #view-home .prayer-foot{display:none}
 }
+/* Day Planner (Hourly Timeline + Bottom Sheet) */
+.pl-shell{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+[data-theme="dark"] .pl-shell{background:#121215;border-color:#26262d}
+.pl-topbar{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;border-bottom:1px solid var(--line)}
+[data-theme="dark"] .pl-topbar{border-color:#232329}
+.pl-month-title{font-size:1.18rem;font-weight:800;letter-spacing:-.01em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-month-btn{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:1.15rem;font-weight:800;padding:4px 6px;border-radius:10px}
+.pl-month-btn:hover{background:var(--bg)}
+.pl-top-actions{display:flex;align-items:center;gap:4px}
+.pl-day-badge-btn{border:1.8px solid var(--ink);background:transparent;color:var(--ink);border-radius:7px;width:28px;height:28px;font-size:.78rem;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.pl-allday-row{display:flex;align-items:flex-start;gap:12px;padding:10px 14px 12px;border-bottom:1px solid var(--line)}
+[data-theme="dark"] .pl-allday-row{border-color:#232329}
+.pl-day-col{width:46px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px}
+.pl-dow{font-size:.74rem;font-weight:700;color:var(--muted)}
+.pl-day-num{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:800;background:#d6dced;color:#101a33}
+[data-theme="dark"] .pl-day-num{background:#c8cfe2;color:#11131a}
+.pl-allday-pills{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;padding-top:4px}
+.pl-hol-pill{display:block;width:100%;padding:7px 12px;border-radius:9px;background:#1f9d8b;color:#fff;font-size:.86rem;font-weight:700;line-height:1.25}
+.pl-hol-pill.federal{background:#c94246}
+.pl-hol-pill.school{background:#b8860b}
+.pl-hijri-sub{font-size:.76rem;color:var(--muted);font-weight:600}
+.pl-subtabs{display:flex;gap:6px;padding:8px 14px;border-bottom:1px solid var(--line);align-items:center;overflow-x:auto;scrollbar-width:none}
+[data-theme="dark"] .pl-subtabs{border-color:#232329}
+.pl-subtabs::-webkit-scrollbar{display:none}
+.pl-tl-wrap{max-height:60vh;min-height:360px;overflow-y:auto;padding:8px 10px 18px 8px;position:relative;-webkit-overflow-scrolling:touch}
+.pl-tl-row{display:flex;align-items:stretch;min-height:54px;gap:8px;position:relative}
+.pl-tl-hour{width:48px;flex:0 0 auto;font-size:.76rem;font-weight:600;color:var(--muted);text-align:right;padding-right:4px;transform:translateY(-8px);font-variant-numeric:tabular-nums}
+.pl-tl-slot{flex:1;min-width:0;position:relative;border-radius:10px;background:rgba(120,130,160,.08);margin-bottom:4px;padding:4px 8px;cursor:pointer;border:1.5px solid transparent;transition:background .15s ease,border-color .15s ease;display:flex;flex-direction:column;gap:4px;justify-content:center}
+[data-theme="dark"] .pl-tl-slot{background:#18181c}
+.pl-tl-slot:hover{background:rgba(77,163,255,.10)}
+.pl-tl-slot.selected-slot{border:2px solid #4da3ff;background:rgba(77,163,255,.10)}
+[data-theme="dark"] .pl-tl-slot.selected-slot{background:#141a24;border-color:#4da3ff}
+.pl-tl-slot.selected-slot::before,.pl-tl-slot.selected-slot::after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;background:#4da3ff;border:2px solid #121215}
+.pl-tl-slot.selected-slot::before{top:-6px;left:18px}
+.pl-tl-slot.selected-slot::after{bottom:-6px;right:18px}
+.pl-ev-block{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;font-size:.84rem;font-weight:700;color:#fff;cursor:pointer;position:relative;z-index:2}
+.pl-ev-block.kind-event,.pl-ev-block.cat-work{background:#1a73e8}
+.pl-ev-block.cat-personal{background:#7c4dff}
+.pl-ev-block.cat-ibadah{background:#0e9f6e}
+.pl-ev-block.kind-birthday{background:#d9468f}
+.pl-ev-block.done{opacity:.55}
+.pl-ev-block.done .pl-ev-title{text-decoration:line-through}
+.pl-ev-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-ev-time{font-size:.72rem;opacity:.88;font-variant-numeric:tabular-nums;flex:0 0 auto}
+.pl-ev-check{width:17px;height:17px;accent-color:#fff;cursor:pointer;flex:0 0 auto}
+.pl-now-line{position:relative;height:2px;background:#ff4d4f;margin:0 0 0 56px;z-index:3;pointer-events:none}
+.pl-now-line::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:#ff4d4f}
+/* Bottom sheet composer */
+.pl-sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:flex;align-items:flex-end;justify-content:center;animation:plFade .18s ease}
+@keyframes plFade{from{opacity:0}to{opacity:1}}
+.pl-sheet{width:100%;max-width:560px;background:var(--card);color:var(--ink);border-radius:24px 24px 0 0;padding:10px 18px calc(22px + var(--safe-b));box-shadow:0 -12px 40px rgba(0,0,0,.4);animation:plSlideUp .22s ease;max-height:85vh;overflow-y:auto}
+[data-theme="dark"] .pl-sheet{background:#1c1d22;border-top:1px solid #2e3038}
+@keyframes plSlideUp{from{transform:translateY(36px);opacity:.6}to{transform:none;opacity:1}}
+.pl-sheet-handle{width:38px;height:4px;border-radius:999px;background:rgba(140,150,170,.45);margin:2px auto 12px}
+.pl-sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.pl-sheet-close{border:0;background:transparent;color:var(--ink);width:38px;height:38px;border-radius:50%;font-size:1.35rem;display:inline-flex;align-items:center;justify-content:center}
+.pl-sheet-close:hover{background:var(--bg)}
+.pl-sheet-save{border:0;border-radius:999px;background:#c8cfe2;color:#11131a;font-weight:800;font-size:.92rem;padding:9px 22px}
+.pl-sheet-title{width:100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:1.45rem;font-weight:500;padding:6px 2px 10px;outline:none;border-bottom:1px solid transparent}
+.pl-sheet-title:focus{border-bottom-color:#4da3ff}
+.pl-sheet-title::placeholder{color:var(--muted)}
+.pl-sheet-meta{font-size:.95rem;color:var(--ink);opacity:.92;margin:6px 2px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.pl-kind-pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.pl-kind-pill{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:7px 14px;font-weight:700;font-size:.86rem}
+[data-theme="dark"] .pl-kind-pill{border-color:#3a3c46}
+.pl-kind-pill.on{background:rgba(200,207,226,.22);border-color:#c8cfe2}
+.pl-sheet-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.pl-sheet-field{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);font-weight:700}
+.pl-sheet-field input,.pl-sheet-field select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:11px;padding:9px 10px;font:inherit;font-weight:600}
+[data-theme="dark"] .pl-sheet-field input,[data-theme="dark"] .pl-sheet-field select{background:#121318;border-color:#2f313b}
+/* Checklist & Notes subpanel */
+.pl-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.pl-item{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border-radius:13px;border:1px solid var(--line);background:var(--bg)}
+.pl-item.done{opacity:.62}
+.pl-item.done .pl-title{text-decoration:line-through;color:var(--muted)}
+.pl-check{width:22px;height:22px;flex:0 0 auto;margin-top:2px;accent-color:var(--green);cursor:pointer}
+.pl-body{flex:1;min-width:0}
+.pl-title{font-weight:700;font-size:.94rem;line-height:1.35;word-break:break-word}
+.pl-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.pl-tag{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:800;padding:2px 8px;border-radius:999px;border:1px solid transparent}
+.pl-cat-work{background:rgba(47,123,255,.14);color:#1450c8}
+.pl-cat-personal{background:rgba(124,77,255,.14);color:#6d28d9}
+.pl-cat-ibadah{background:rgba(14,159,110,.14);color:#047857}
+[data-theme="dark"] .pl-cat-work{background:rgba(77,163,255,.2);color:#9ec5ff}
+[data-theme="dark"] .pl-cat-personal{background:rgba(179,136,255,.2);color:#d7c2ff}
+[data-theme="dark"] .pl-cat-ibadah{background:rgba(46,204,113,.2);color:#8ef0b7}
+.pl-pri-high{background:rgba(224,57,62,.14);color:#c62828}
+.pl-pri-medium{background:rgba(240,125,24,.15);color:#b45309}
+.pl-pri-low{background:rgba(100,112,154,.14);color:var(--muted)}
+[data-theme="dark"] .pl-pri-high{background:rgba(255,90,90,.2);color:#ff9e97}
+[data-theme="dark"] .pl-pri-medium{background:rgba(255,159,46,.2);color:#ffcc80}
+.pl-actions{display:flex;gap:4px;flex:0 0 auto}
+.pl-actions .icon-btn{width:32px;height:32px;border-radius:9px;font-size:.9rem}
+.pl-note-box{width:100%;min-height:110px;resize:vertical;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit;line-height:1.45}
+.pl-save-status{font-size:.76rem;color:var(--green);font-weight:700}
+
+/* ============================================================
+   LIQUID GLASS REDESIGN — KALENDAR MALAYSIA
+   Consistent category colors, 28px hero / 20px cards / pill chips,
+   44px min touch targets, light/dark glass clarity
+   ============================================================ */
+:root{
+  --cat-federal:#e53935;
+  --cat-state:#f59e0b;
+  --cat-school:#eab308;
+  --cat-islamic:#10b981;
+  --cat-cultural:#8b5cf6;
+  --cat-personal:#3b82f6;
+  --glass-bg:rgba(255,255,255,.72);
+  --glass-bg-strong:rgba(255,255,255,.86);
+  --glass-border:rgba(255,255,255,.82);
+  --glass-line:rgba(15,23,42,.08);
+  --glass-shadow:0 10px 30px rgba(15,23,42,.08), inset 0 1px 0 rgba(255,255,255,.9);
+  --radius-hero:28px;
+  --radius-card:20px;
+}
+[data-theme="dark"]{
+  --cat-federal:#ff6b6b;
+  --cat-state:#fbbf24;
+  --cat-school:#facc15;
+  --cat-islamic:#34d399;
+  --cat-cultural:#a78bfa;
+  --cat-personal:#60a5fa;
+  --glass-bg:rgba(20,26,44,.72);
+  --glass-bg-strong:rgba(18,24,42,.88);
+  --glass-border:rgba(255,255,255,.12);
+  --glass-line:rgba(255,255,255,.09);
+  --glass-shadow:0 14px 36px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.09);
+}
+
+/* Backgrounds for liquid glass depth */
+body{
+  background:radial-gradient(circle at 12% 0%,rgba(59,130,246,.14),transparent 42%),
+             radial-gradient(circle at 92% 8%,rgba(16,185,129,.12),transparent 40%),
+             var(--bg);
+}
+[data-theme="dark"] body{
+  background:radial-gradient(circle at 10% 0%,rgba(59,130,246,.22),transparent 45%),
+             radial-gradient(circle at 90% 8%,rgba(16,185,129,.16),transparent 40%),
+             #070c1a;
+}
+
+/* 2. Compact header (no hamburger) */
+#btnMenu{display:none!important}
+.app-header{
+  background:var(--glass-bg-strong)!important;
+  color:var(--ink)!important;
+  border-bottom:1px solid var(--glass-line)!important;
+  box-shadow:0 6px 24px rgba(15,23,42,.06)!important;
+  backdrop-filter:blur(22px) saturate(180%);
+  -webkit-backdrop-filter:blur(22px) saturate(180%);
+  min-height:56px;
+}
+.app-header .brand-name{color:var(--ink)!important;font-size:.96rem;letter-spacing:.02em}
+.app-header .brand-name span{color:#2563eb!important}
+[data-theme="dark"] .app-header .brand-name span{color:#60a5fa!important}
+.app-header .brand-sub{display:none!important}
+.app-header .icon-btn{
+  background:var(--glass-bg)!important;
+  color:var(--ink)!important;
+  border:1px solid var(--glass-line)!important;
+  min-width:44px;min-height:44px;width:44px;height:44px;
+  border-radius:999px!important;
+}
+
+/* 10. Radii & glass cards */
+.card,.stat-card,.salary-chip{
+  background:var(--glass-bg)!important;
+  border:1px solid var(--glass-border)!important;
+  border-radius:var(--radius-card)!important;
+  box-shadow:var(--glass-shadow)!important;
+  backdrop-filter:blur(20px) saturate(170%);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);
+}
+.hero,.prayer-hero{
+  border-radius:var(--radius-hero)!important;
+}
+
+/* 5. Utama: single date hero integrated into green gradient prayer hero */
+.prayer-hero{
+  background:linear-gradient(145deg,#064e3b 0%,#047857 48%,#10b981 100%)!important;
+  border:1px solid rgba(255,255,255,.22)!important;
+  box-shadow:0 16px 34px rgba(4,120,87,.25), inset 0 1px 0 rgba(255,255,255,.28)!important;
+  padding:14px 15px!important;
+}
+[data-theme="dark"] .prayer-hero{
+  background:linear-gradient(145deg,#052e23 0%,#065f46 52%,#059669 100%)!important;
+  box-shadow:0 18px 38px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.16)!important;
+}
+.prayer-hero .ph-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
+.prayer-hero .ph-date{font-size:1.06rem;font-weight:800;line-height:1.2;color:#fff}
+.prayer-hero .ph-hijri{font-size:.81rem;font-weight:700;color:#fde68a;margin-top:2px}
+.prayer-hero .ph-loc{display:inline-flex;align-items:center;gap:4px;font-size:.73rem;font-weight:700;
+  padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.24);color:#fff;white-space:nowrap;flex:0 0 auto}
+.prayer-hero .ph-loc svg{width:12px;height:12px;flex:0 0 auto}
+.prayer-hero .ph-badge{display:inline-flex;align-items:center;gap:6px;margin-top:5px;padding:3px 9px;
+  border-radius:999px;background:rgba(255,255,255,.16);font-size:.72rem;font-weight:700;color:#fff}
+.prayer-hero .next-label{font-size:.68rem;letter-spacing:.13em;font-weight:800;color:rgba(255,255,255,.82);margin-top:2px;text-transform:uppercase}
+.prayer-hero .ph-next-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:1px}
+.prayer-hero .next-name{font-size:1.95rem!important;font-weight:900;line-height:1.04;color:#fcd34d!important;letter-spacing:-.02em}
+.prayer-hero .next-time{font-size:1.28rem!important;font-weight:900;color:#fff!important;font-variant-numeric:tabular-nums}
+.prayer-hero .countdown{font-size:.92rem;font-weight:800;color:#fef3c7;margin-top:2px;font-variant-numeric:tabular-nums}
+.prayer-hero .ph-prog-wrap{margin-top:8px}
+.prayer-hero .ph-prog-meta{display:flex;justify-content:space-between;gap:8px;font-size:.72rem;font-weight:700;color:rgba(255,255,255,.9);margin-bottom:4px;font-variant-numeric:tabular-nums}
+.prayer-hero .ph-prog-bar{height:7px;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden}
+.prayer-hero .ph-prog-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#fde68a,#f59e0b);transition:width .4s ease}
+.prayer-hero .prayer-grid{margin-top:10px!important;gap:6px!important}
+.prayer-hero .prayer-cell{border-radius:12px!important;min-height:40px!important;padding:5px 3px!important}
+.prayer-hero .prayer-cell .pn{font-size:.66rem!important;line-height:1.15}
+.prayer-hero .prayer-cell .pt{font-size:.82rem!important;line-height:1.15;margin-top:1px}
+.prayer-hero .prayer-cell.next{
+  background:linear-gradient(180deg,#fde68a,#f59e0b)!important;
+  color:#1c1917!important;
+  border-color:#fde68a!important;
+  box-shadow:0 6px 16px rgba(245,158,11,.35)!important;
+}
+.prayer-hero .prayer-cell.next .pn,.prayer-hero .prayer-cell.next .pt{color:#1c1917!important}
+.prayer-hero .prayer-foot{margin-top:8px!important;font-size:.68rem!important;opacity:.82}
+
+/* Compact Home overview cards so Gaji + 2 Cuti cards fit cleanly */
+#view-home .tab-panel[data-home-panel="overview"]{display:flex;flex-direction:column;gap:10px}
+#view-home #salaryChip:empty{display:none}
+#view-home .salary-chip{padding:11px 13px!important;gap:10px!important;border-radius:18px!important;margin:0!important}
+#view-home .salary-chip .salary-ico{width:38px;height:38px;border-radius:12px;background:rgba(59,130,246,.13);color:#1d4ed8!important;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+[data-theme="dark"] #view-home .salary-chip .salary-ico{background:rgba(96,165,250,.2);color:#93c5fd!important}
+#view-home .salary-chip .salary-title-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#view-home .salary-chip .salary-title{font-size:.96rem;font-weight:800}
+#view-home .salary-chip .salary-sub{font-size:.78rem;margin-top:1px}
+#view-home .grid-2{gap:10px!important;margin-top:0!important}
+#view-home .stat-card{padding:12px 13px!important;border-radius:18px!important}
+#view-home .stat-card .stat-label{font-size:.7rem!important;margin-bottom:4px!important}
+#view-home .stat-card .stat-value{font-size:.98rem!important;line-height:1.25!important}
+#view-home .stat-card .stat-sub{font-size:.76rem!important;margin-top:3px!important}
+#view-home .stat-card .count-pill,#view-home .salary-chip .count-pill{
+  display:inline-flex;align-items:center;padding:3px 9px!important;border-radius:999px!important;
+  font-size:.71rem!important;font-weight:800!important;white-space:nowrap;
+  background:rgba(59,130,246,.13)!important;color:#1d4ed8!important;margin-top:8px;
+}
+#view-home .salary-chip .count-pill{margin-top:0!important}
+[data-theme="dark"] #view-home .stat-card .count-pill,
+[data-theme="dark"] #view-home .salary-chip .count-pill{
+  background:rgba(96,165,250,.2)!important;color:#bfdbfe!important;
+}
+#view-home .stat-card .count-pill.today,#view-home .salary-chip .count-pill.today{
+  background:rgba(16,185,129,.2)!important;color:#047857!important;
+}
+[data-theme="dark"] #view-home .stat-card .count-pill.today,
+[data-theme="dark"] #view-home .salary-chip .count-pill.today{color:#6ee7b7!important}
+
+/* Cuti compact header & controls */
+.cuti-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.cuti-head-row h2{margin:0;font-size:1.2rem;font-weight:800}
+#cutiYearSeg{width:auto!important;flex:0 0 auto;margin:0!important;padding:3px!important;border-radius:11px!important;display:inline-flex!important}
+#cutiYearSeg button{min-height:34px!important;height:34px!important;padding:0 12px!important;font-size:.82rem!important;border-radius:8px!important;flex:0 0 auto!important}
+#cutiTabSeg{margin:0 0 8px!important;padding:3px!important;border-radius:12px!important}
+#cutiTabSeg button{min-height:38px!important;height:38px!important;padding:0 10px!important;font-size:.84rem!important;border-radius:9px!important}
+#holidayNote{margin:0 0 8px!important;font-size:.8rem!important;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Agenda header button balanced with title, min 44px touch target */
+#view-agenda .card-head{margin-bottom:8px!important}
+#view-agenda .card-head h2{margin:0;font-size:1.2rem;font-weight:800}
+#btnAddEvent{min-height:44px!important;height:44px!important;padding:0 14px!important;font-size:.82rem!important;border-radius:999px!important;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+
+/* Remove duplicate blue date hero inside home overview */
+#view-home .hero.card{display:none!important}
+
+/* 1. Floating glass pill bottom nav — 5 tabs, soft blue active pill, NO orange bar */
+.bottom-nav{
+  display:flex!important;
+  left:12px!important;right:12px!important;
+  bottom:max(10px,var(--safe-b))!important;
+  min-height:60px!important;
+  padding:5px!important;
+  gap:2px!important;
+  border-radius:999px!important;
+  background:var(--glass-bg-strong)!important;
+  border:1px solid var(--glass-border)!important;
+  box-shadow:0 16px 38px rgba(15,23,42,.18), inset 0 1px 0 rgba(255,255,255,.75)!important;
+  backdrop-filter:blur(26px) saturate(190%)!important;
+  -webkit-backdrop-filter:blur(26px) saturate(190%)!important;
+}
+[data-theme="dark"] .bottom-nav{
+  box-shadow:0 18px 42px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12)!important;
+}
+.bottom-nav button{
+  min-height:48px!important;
+  border-radius:999px!important;
+  padding:6px 4px!important;
+  color:var(--muted)!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  transition:background .18s ease,color .18s ease;
+}
+.bottom-nav button .nav-label{
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  font-size:.66rem!important;
+  font-weight:800!important;
+  line-height:1!important;
+}
+.bottom-nav button .ni svg{width:21px;height:21px}
+.bottom-nav button.on{
+  background:rgba(59,130,246,.16)!important;
+  color:#1d4ed8!important;
+  box-shadow:none!important;
+}
+[data-theme="dark"] .bottom-nav button.on{
+  background:rgba(96,165,250,.22)!important;
+  color:#93c5fd!important;
+  box-shadow:none!important;
+}
+main{padding-bottom:calc(108px + var(--safe-b))!important;touch-action:pan-y}
+
+/* 3. Segmented control (pill style, 44px touch target) */
+.seg{
+  background:var(--glass-bg)!important;
+  border:1px solid var(--glass-line)!important;
+  border-radius:999px!important;
+  padding:4px!important;
+  display:flex;gap:4px;
+}
+.seg button{
+  min-height:44px!important;
+  border-radius:999px!important;
+  font-weight:800;font-size:.88rem;
+  color:var(--muted);
+  background:transparent;border:0;
+}
+.seg button.on{
+  background:#2563eb!important;
+  color:#fff!important;
+  box-shadow:0 6px 16px rgba(37,99,235,.28)!important;
+}
+[data-theme="dark"] .seg button.on{
+  background:#3b82f6!important;color:#fff!important;
+}
+
+/* 4. Lagi bento grid 2 columns */
+.bento-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bento-card{
+  display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;
+  min-height:118px;padding:16px;
+  border-radius:var(--radius-card);
+  background:var(--glass-bg);
+  border:1px solid var(--glass-border);
+  box-shadow:var(--glass-shadow);
+  backdrop-filter:blur(20px) saturate(170%);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);
+  color:var(--ink);cursor:pointer;
+  transition:transform .15s ease,border-color .15s ease;
+}
+.bento-card:active{transform:scale(.97)}
+.bento-ico{
+  width:44px;height:44px;border-radius:14px;
+  display:inline-flex;align-items:center;justify-content:center;
+  color:#fff;box-shadow:0 6px 16px rgba(15,23,42,.15);
+}
+.bento-ico svg{width:22px;height:22px}
+.bento-title{font-weight:800;font-size:.96rem;line-height:1.2}
+.bento-sub{font-size:.78rem;color:var(--muted);font-weight:600;line-height:1.25}
+
+/* 7 & 8. Category colors, sticky glass month header, countdown pills, filter chips */
+.dot.federal{background:var(--cat-federal)!important}
+.dot.state{background:var(--cat-state)!important}
+.dot.school{background:var(--cat-school)!important;box-shadow:none!important}
+.dot.islamic{background:var(--cat-islamic)!important}
+.dot.cultural{background:var(--cat-cultural)!important}
+.dot.personal{background:var(--cat-personal)!important}
+
+.chips{gap:8px!important;padding:4px 0 12px!important}
+.chip{
+  display:inline-flex!important;align-items:center;gap:6px;
+  min-height:44px!important;
+  padding:8px 14px!important;
+  border-radius:999px!important;
+  background:var(--glass-bg)!important;
+  border:1px solid var(--glass-border)!important;
+  color:var(--ink)!important;
+  font-weight:700!important;font-size:.82rem!important;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.chip .chip-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.chip.on{color:#fff!important;border-color:transparent!important}
+.chip.on[data-filter="federal"]{background:var(--cat-federal)!important}
+.chip.on[data-filter="state"]{background:var(--cat-state)!important;color:#1c1917!important}
+.chip.on[data-filter="school"]{background:var(--cat-school)!important;color:#1c1917!important}
+.chip.on[data-filter="islamic"]{background:var(--cat-islamic)!important}
+.chip.on[data-filter="cultural"]{background:var(--cat-cultural)!important}
+.chip.on[data-filter="personal"]{background:var(--cat-personal)!important}
+.chip.on:not([data-filter]){background:#2563eb!important;color:#fff!important}
+
+.agenda-head{
+  position:sticky!important;top:0!important;z-index:20!important;
+  margin:12px 0 8px!important;padding:8px 14px!important;
+  border-radius:999px;
+  background:var(--glass-bg-strong);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(18px) saturate(180%);
+  -webkit-backdrop-filter:blur(18px) saturate(180%);
+  font-size:.82rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;
+  color:var(--ink);
+  box-shadow:0 4px 14px rgba(15,23,42,.08);
+}
+.agenda-head:first-child{margin-top:0!important}
+
+.event-row{
+  min-height:56px;
+  padding:10px 12px!important;
+  border-radius:16px!important;
+  background:var(--glass-bg)!important;
+  border:1px solid var(--glass-line)!important;
+  margin-bottom:8px;
+  align-items:center!important;
+}
+.event-row .event-title{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:1.25}
+.event-row .ev-title-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:#1d4ed8}
+[data-theme="dark"] .event-row .ev-title-ico{color:#93c5fd}
+.event-row .event-desc{
+  display:block;font-size:.75rem;color:var(--muted);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+.event-row .event-meta-row{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-top:3px;font-size:.76rem;color:var(--muted);
+}
+.date-badge{
+  flex:0 0 48px!important;min-width:48px;padding:6px 4px!important;border-radius:14px!important;
+  background:rgba(59,130,246,.12)!important;color:#1d4ed8!important;
+}
+.date-badge .m{color:inherit!important;opacity:.82}
+[data-theme="dark"] .date-badge{background:rgba(96,165,250,.18)!important;color:#93c5fd!important}
+.date-badge.federal{background:rgba(229,57,53,.13)!important;color:#b91c1c!important}
+.date-badge.state{background:rgba(245,158,11,.17)!important;color:#b45309!important}
+.date-badge.school{background:rgba(234,179,8,.2)!important;color:#854d0e!important}
+.date-badge.islamic{background:rgba(16,185,129,.15)!important;color:#047857!important}
+.date-badge.cultural{background:rgba(139,92,246,.15)!important;color:#6d28d9!important}
+.date-badge.personal{background:rgba(59,130,246,.14)!important;color:#1d4ed8!important}
+[data-theme="dark"] .date-badge.federal{background:rgba(239,68,68,.2)!important;color:#fca5a5!important}
+[data-theme="dark"] .date-badge.state{background:rgba(251,191,36,.2)!important;color:#fde68a!important}
+[data-theme="dark"] .date-badge.school{background:rgba(250,204,21,.22)!important;color:#fef08a!important}
+[data-theme="dark"] .date-badge.islamic{background:rgba(52,211,153,.2)!important;color:#6ee7b7!important}
+[data-theme="dark"] .date-badge.cultural{background:rgba(167,139,250,.22)!important;color:#ddd6fe!important}
+[data-theme="dark"] .date-badge.personal{background:rgba(96,165,250,.22)!important;color:#bfdbfe!important}
+.cat-chip-inline{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 8px;border-radius:999px;font-size:.69rem;font-weight:800;margin-right:0;line-height:1.25;
+}
+.cat-chip-inline.federal{background:rgba(229,57,53,.15);color:#b91c1c}
+.cat-chip-inline.state{background:rgba(245,158,11,.18);color:#b45309}
+.cat-chip-inline.school{background:rgba(234,179,8,.22);color:#854d0e}
+.cat-chip-inline.islamic{background:rgba(16,185,129,.16);color:#047857}
+.cat-chip-inline.cultural{background:rgba(139,92,246,.16);color:#6d28d9}
+.cat-chip-inline.personal{background:rgba(59,130,246,.16);color:#1d4ed8}
+[data-theme="dark"] .cat-chip-inline.federal{background:rgba(255,107,107,.2);color:#fca5a5}
+[data-theme="dark"] .cat-chip-inline.state{background:rgba(251,191,36,.2);color:#fde68a}
+[data-theme="dark"] .cat-chip-inline.school{background:rgba(250,204,21,.22);color:#fef08a}
+[data-theme="dark"] .cat-chip-inline.islamic{background:rgba(52,211,153,.2);color:#6ee7b7}
+[data-theme="dark"] .cat-chip-inline.cultural{background:rgba(167,139,250,.22);color:#ddd6fe}
+[data-theme="dark"] .cat-chip-inline.personal{background:rgba(96,165,250,.22);color:#bfdbfe}
+.ev-countdown-pill{
+  flex:0 0 auto;margin-left:8px;padding:4px 9px;border-radius:999px;
+  font-size:.71rem;font-weight:800;white-space:nowrap;
+  background:rgba(59,130,246,.13);color:#1d4ed8;
+}
+[data-theme="dark"] .ev-countdown-pill{background:rgba(96,165,250,.2);color:#bfdbfe}
+.ev-countdown-pill.past{background:rgba(100,116,139,.14);color:var(--muted)}
+.ev-countdown-pill.today{background:rgba(16,185,129,.2);color:#047857}
+[data-theme="dark"] .ev-countdown-pill.today{color:#6ee7b7}
+
+/* 6. Slim Day Planner timeline (no empty gray boxes, prayer markers, collapsible 00-05) */
+.pl-shell{background:var(--glass-bg)!important;border:1px solid var(--glass-border)!important;border-radius:var(--radius-hero)!important;box-shadow:var(--glass-shadow)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.pl-tl-row{min-height:48px!important;border-top:1px solid var(--glass-line)!important;gap:10px!important;padding-top:2px}
+.pl-tl-slot{
+  background:transparent!important;
+  border-radius:12px!important;
+  margin-bottom:2px!important;
+  min-height:44px!important;
+}
+[data-theme="dark"] .pl-tl-slot{background:transparent!important}
+.pl-tl-slot:hover{background:rgba(59,130,246,.07)!important}
+.pl-prayer-marker{
+  display:flex;align-items:center;gap:6px;padding:3px 10px;margin:2px 0;
+  border-radius:999px;font-size:.72rem;font-weight:800;
+  background:rgba(16,185,129,.16);color:#047857;
+  border:1px solid rgba(16,185,129,.28);width:fit-content;
+}
+[data-theme="dark"] .pl-prayer-marker{background:rgba(52,211,153,.18);color:#6ee7b7;border-color:rgba(52,211,153,.32)}
+.pl-prayer-marker svg{width:12px;height:12px;flex:0 0 auto}
+.pl-collapse-btn{
+  width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;
+  padding:8px 14px;border:0;border-bottom:1px solid var(--glass-line);
+  background:transparent;color:var(--muted);font:inherit;font-size:.8rem;font-weight:700;
+}
+.pl-collapse-btn svg{width:16px;height:16px}
+.btn,.icon-btn{min-height:44px}
+.btn-sm{min-height:40px;padding:8px 14px}
+.count-pill{border-radius:999px}
+
+/* ===== Kalendar Kuda Moden (fits grid + summary panel above bottom nav without scrolling) ===== */
+#view-calendar{gap:8px!important;padding-bottom:0!important}
+#view-calendar .cal-split{gap:8px!important}
+#view-calendar #calMainCard{
+  padding:11px 10px 8px!important;
+  border-radius:var(--radius-card)!important;
+  overflow:visible!important;
+}
+#view-calendar .cal-toolbar{
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr) auto 34px;
+  align-items:center;
+  gap:4px 6px;
+  margin-bottom:5px;
+}
+#view-calendar .cal-toolbar .icon-btn{
+  width:34px;height:34px;min-height:34px;padding:0;
+  border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--glass-bg);border:1px solid var(--glass-border);color:var(--ink);
+}
+#view-calendar .cal-title-wrap{
+  min-width:0;text-align:left;padding:0 2px;
+}
+#view-calendar #calTitle{
+  margin:0;font-size:1.02rem;font-weight:800;line-height:1.18;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#view-calendar #calHijriTitle{
+  margin-top:1px;font-size:.67rem;font-weight:600;line-height:1.18;
+  color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#view-calendar .cal-toolbar-controls{
+  display:flex;align-items:center;gap:5px;flex-wrap:nowrap;justify-content:flex-end;
+}
+#view-calendar #btnToday{
+  min-height:28px!important;height:28px;padding:0 9px!important;
+  font-size:.7rem;font-weight:800;border-radius:999px;white-space:nowrap;
+  background:rgba(37,99,235,.1);border:1px solid rgba(37,99,235,.24);color:#1d4ed8;
+}
+[data-theme="dark"] #view-calendar #btnToday{
+  background:rgba(96,165,250,.16);border-color:rgba(96,165,250,.32);color:#93c5fd;
+}
+#view-calendar #calModeSeg{
+  display:inline-flex!important;width:auto!important;margin:0!important;padding:2px!important;
+  border-radius:999px!important;flex:0 0 auto;gap:2px;
+  background:var(--glass-bg)!important;border:1px solid var(--glass-border)!important;
+}
+#view-calendar #calModeSeg button{
+  flex:0 0 auto!important;min-height:24px!important;height:24px;
+  padding:0 9px!important;font-size:.69rem!important;font-weight:800!important;
+  border-radius:999px!important;white-space:nowrap;
+}
+@media(max-width:560px){
+  #view-calendar .cal-toolbar{
+    grid-template-columns:34px minmax(0,1fr) 34px;
+    grid-template-areas:
+      "prev title next"
+      "ctrl ctrl ctrl";
+    gap:5px 6px;
+    margin-bottom:5px;
+  }
+  #view-calendar #btnPrevMonth{grid-area:prev;width:34px;height:34px;min-height:34px}
+  #view-calendar .cal-title-wrap{grid-area:title;text-align:center}
+  #view-calendar #btnNextMonth{grid-area:next;width:34px;height:34px;min-height:34px}
+  #view-calendar .cal-toolbar-controls{
+    grid-area:ctrl;justify-content:center;gap:6px;
+  }
+}
+
+/* Shared filter chips (Kalendar & Agenda) with right-edge horizontal scroll fade */
+.chips-fade-wrap{
+  position:relative;margin:0 -2px 8px;
+}
+.chips-fade-wrap::after{
+  content:"";position:absolute;top:0;right:0;bottom:2px;width:44px;pointer-events:none;
+  background:linear-gradient(to right, rgba(255,255,255,0) 0%, var(--glass-bg-strong, #f8fafc) 84%);
+}
+[data-theme="dark"] .chips-fade-wrap::after{
+  background:linear-gradient(to right, rgba(15,23,42,0) 0%, rgba(20,28,44,.96) 84%);
+}
+.chips-fade-wrap .chips{
+  display:flex;flex-wrap:nowrap;gap:6px!important;
+  overflow-x:auto;overflow-y:hidden;
+  padding:1px 38px 3px 2px!important;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;
+}
+.chips-fade-wrap .chips::-webkit-scrollbar{display:none}
+.chips-fade-wrap .chips .chip{
+  display:inline-flex!important;align-items:center;gap:5px;
+  height:34px!important;min-height:34px!important;
+  padding:0 10px!important;border-radius:999px!important;
+  font-size:.73rem!important;font-weight:700!important;line-height:1!important;
+  white-space:nowrap;flex:0 0 auto;cursor:pointer;
+  transition:opacity .15s ease,border-color .15s ease,background .15s ease;
+  opacity:.62;
+  background:rgba(148,163,184,.12)!important;
+  border:1.5px solid rgba(148,163,184,.24)!important;
+  color:var(--muted)!important;
+  box-shadow:none!important;
+}
+#view-calendar .chips-fade-wrap{margin:0 -2px 5px}
+#view-calendar .chips-fade-wrap .chips{gap:5px!important}
+#view-calendar .chips-fade-wrap .chips .chip{
+  height:32px!important;min-height:32px!important;padding:0 9px!important;font-size:.69rem!important;
+}
+[data-theme="dark"] .chips-fade-wrap .chips .chip{
+  background:rgba(148,163,184,.1)!important;
+  border-color:rgba(148,163,184,.22)!important;
+  color:rgba(226,232,240,.65)!important;
+}
+.chips-fade-wrap .chips .chip .chip-dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
+.chips-fade-wrap .chips .chip .chip-check{width:10px;height:10px;flex:0 0 auto;display:none}
+.chips-fade-wrap .chips .chip.on{opacity:1!important}
+.chips-fade-wrap .chips .chip.on .chip-check{display:inline-block}
+.chips-fade-wrap .chips .chip.on[data-filter="federal"]{
+  background:rgba(229,57,53,.13)!important;border-color:var(--cat-federal)!important;color:#991b1b!important;
+}
+.chips-fade-wrap .chips .chip.on[data-filter="state"]{
+  background:rgba(245,158,11,.15)!important;border-color:var(--cat-state)!important;color:#92400e!important;
+}
+.chips-fade-wrap .chips .chip.on[data-filter="school"]{
+  background:rgba(234,179,8,.18)!important;border-color:#ca8a04!important;color:#713f12!important;
+}
+.chips-fade-wrap .chips .chip.on[data-filter="islamic"]{
+  background:rgba(16,185,129,.14)!important;border-color:var(--cat-islamic)!important;color:#065f46!important;
+}
+.chips-fade-wrap .chips .chip.on[data-filter="cultural"]{
+  background:rgba(139,92,246,.14)!important;border-color:var(--cat-cultural)!important;color:#5b21b6!important;
+}
+.chips-fade-wrap .chips .chip.on[data-filter="personal"]{
+  background:rgba(59,130,246,.14)!important;border-color:var(--cat-personal)!important;color:#1e40af!important;
+}
+[data-theme="dark"] .chips-fade-wrap .chips .chip.on[data-filter="federal"]{
+  background:rgba(239,68,68,.2)!important;border-color:#f87171!important;color:#fecaca!important;
+}
+[data-theme="dark"] .chips-fade-wrap .chips .chip.on[data-filter="state"]{
+  background:rgba(245,158,11,.22)!important;border-color:#fbbf24!important;color:#fde68a!important;
+}
+[data-theme="dark"] .chips-fade-wrap .chips .chip.on[data-filter="school"]{
+  background:rgba(234,179,8,.22)!important;border-color:#facc15!important;color:#fef08a!important;
+}
+[data-theme="dark"] .chips-fade-wrap .chips .chip.on[data-filter="islamic"]{
+  background:rgba(16,185,129,.22)!important;border-color:#34d399!important;color:#a7f3d0!important;
+}
+[data-theme="dark"] .chips-fade-wrap .chips .chip.on[data-filter="cultural"]{
+  background:rgba(139,92,246,.24)!important;border-color:#a78bfa!important;color:#ddd6fe!important;
+}
+[data-theme="dark"] .chips-fade-wrap .chips .chip.on[data-filter="personal"]{
+  background:rgba(59,130,246,.24)!important;border-color:#60a5fa!important;color:#bfdbfe!important;
+}
+
+/* Kalendar Kuda Moden grid (adaptive height by row count: 4/5 rows taller, 6 rows compact) */
+#view-calendar .cal-grid{
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:2.5px 0;
+  margin:0!important;
+  padding:0 1px!important;
+  width:100%;
+  box-sizing:border-box;
+}
+#view-calendar .cal-dow{
+  text-align:center;font-size:.66rem;font-weight:800;letter-spacing:.03em;
+  color:var(--muted);padding:2px 0 3px;text-transform:uppercase;
+}
+#view-calendar .cal-dow.we{color:#dc2626;opacity:.82}
+[data-theme="dark"] #view-calendar .cal-dow.we{color:#fca5a5;opacity:.85}
+
+#view-calendar .cal-cell{
+  position:relative;
+  height:58px!important;min-height:58px!important;max-height:58px!important;
+  padding:3px 1.5px 2px!important;
+  border:0!important;border-radius:10px!important;
+  background:transparent;
+  box-shadow:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;
+  color:var(--ink);text-align:center;overflow:hidden;
+  cursor:pointer;
+  transition:background .12s ease,box-shadow .12s ease;
+}
+#view-calendar .cal-grid[data-rows="6"] .cal-cell{
+  height:46px!important;min-height:46px!important;max-height:46px!important;
+  padding:2px 1px 1.5px!important;
+}
+#view-calendar .cal-cell>*{pointer-events:none}
+#view-calendar .cal-cell:active{opacity:.82}
+#view-calendar .cal-cell.out{opacity:.38}
+#view-calendar .cal-cell.out .ev-lbl{opacity:.52}
+
+/* Weekend soft red (distinct from bold public holiday red) */
+#view-calendar .cal-cell.we:not(.holiday):not(.today):not(.selected) .g{color:#e06666;font-weight:700}
+[data-theme="dark"] #view-calendar .cal-cell.we:not(.holiday):not(.today):not(.selected) .g{color:#f29ca0;font-weight:700}
+
+/* Connected school-break ribbon shading (light yellow) */
+#view-calendar .cal-cell.school{
+  background:rgba(254,240,138,.58)!important;
+  border-radius:0!important;
+}
+[data-theme="dark"] #view-calendar .cal-cell.school{
+  background:rgba(234,179,8,.24)!important;
+}
+#view-calendar .cal-cell.school.sch-l{border-top-left-radius:10px!important;border-bottom-left-radius:10px!important}
+#view-calendar .cal-cell.school.sch-r{border-top-right-radius:10px!important;border-bottom-right-radius:10px!important}
+
+/* Public holiday shading (light red) + bold red number; overlapping holiday+school keeps yellow with NO red top line */
+#view-calendar .cal-cell.holiday{
+  background:rgba(254,202,202,.48)!important;
+}
+[data-theme="dark"] #view-calendar .cal-cell.holiday{
+  background:rgba(239,68,68,.2)!important;
+}
+#view-calendar .cal-cell.holiday.school{
+  background:rgba(254,240,138,.66)!important;
+}
+[data-theme="dark"] #view-calendar .cal-cell.holiday.school{
+  background:rgba(234,179,8,.26)!important;
+}
+#view-calendar .cal-cell.holiday:not(.today):not(.selected) .g{
+  color:#b91c1c!important;font-weight:900!important;
+}
+[data-theme="dark"] #view-calendar .cal-cell.holiday:not(.today):not(.selected) .g{
+  color:#fca5a5!important;font-weight:900!important;
+}
+
+/* Date number circle & Today (solid blue circle) vs Selected (blue cell outline + bold blue number) */
+#view-calendar .cal-cell .g{
+  width:22px;height:22px;border-radius:999px;flex:0 0 auto;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:.82rem;font-weight:800;line-height:1;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+#view-calendar .cal-grid[data-rows="6"] .cal-cell .g{
+  width:19px;height:19px;font-size:.74rem;
+}
+#view-calendar .cal-cell.today .g{
+  background:#2563eb!important;color:#fff!important;
+}
+[data-theme="dark"] #view-calendar .cal-cell.today .g{
+  background:#3b82f6!important;color:#fff!important;
+}
+#view-calendar .cal-cell.selected{
+  box-shadow:inset 0 0 0 2px #2563eb!important;
+  z-index:2;
+}
+[data-theme="dark"] #view-calendar .cal-cell.selected{
+  box-shadow:inset 0 0 0 2px #60a5fa!important;
+}
+#view-calendar .cal-cell.selected:not(.today) .g{
+  color:#1d4ed8!important;font-weight:900!important;background:transparent!important;
+}
+[data-theme="dark"] #view-calendar .cal-cell.selected:not(.today) .g{
+  color:#93c5fd!important;font-weight:900!important;background:transparent!important;
+}
+
+/* Hijri date (1 haribulan Hijri = bold green) */
+#view-calendar .cal-cell .h{
+  font-size:.52rem;font-weight:600;line-height:1;
+  color:var(--muted);white-space:nowrap;
+  letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+}
+#view-calendar .cal-cell .h.h-first{
+  color:#047857!important;font-weight:800!important;
+}
+[data-theme="dark"] #view-calendar .cal-cell .h.h-first{
+  color:#34d399!important;font-weight:800!important;
+}
+
+/* Single controlled event label (max 2 lines, clean wrap, no ellipsis) */
+#view-calendar .cal-cell .ev-lbl{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  width:100%;padding:0 1px;margin-top:.5px;
+  font-size:.46rem;line-height:1.04;font-weight:700;
+  word-break:normal;overflow-wrap:break-word;
+  color:var(--ink);
+}
+#view-calendar .cal-grid[data-rows="6"] .cal-cell .ev-lbl{
+  -webkit-line-clamp:2;font-size:.43rem;line-height:1.02;
+}
+#view-calendar .cal-cell .ev-lbl.federal,#view-calendar .cal-cell .ev-lbl.state{color:#b91c1c}
+#view-calendar .cal-cell .ev-lbl.school{color:#854d0e}
+#view-calendar .cal-cell .ev-lbl.islamic{color:#047857}
+#view-calendar .cal-cell .ev-lbl.cultural{color:#6d28d9}
+#view-calendar .cal-cell .ev-lbl.personal{color:#1d4ed8}
+[data-theme="dark"] #view-calendar .cal-cell .ev-lbl.federal,
+[data-theme="dark"] #view-calendar .cal-cell .ev-lbl.state{color:#fca5a5}
+[data-theme="dark"] #view-calendar .cal-cell .ev-lbl.school{color:#fef08a}
+[data-theme="dark"] #view-calendar .cal-cell .ev-lbl.islamic{color:#6ee7b7}
+[data-theme="dark"] #view-calendar .cal-cell .ev-lbl.cultural{color:#ddd6fe}
+[data-theme="dark"] #view-calendar .cal-cell .ev-lbl.personal{color:#93c5fd}
+
+#view-calendar .cal-cell .dots{
+  display:flex;align-items:center;justify-content:center;gap:2px;
+  margin-top:auto;min-height:4.5px;
+}
+#view-calendar .cal-cell .dot{
+  width:4px;height:4px;border-radius:50%;flex:0 0 auto;
+}
+
+/* Compact clickable selected-date summary panel below the grid (fits fully above bottom nav) */
+#calSummaryCard{
+  padding:9px 11px!important;
+  border-radius:var(--radius-card)!important;
+  background:var(--glass-bg)!important;
+  border:1px solid var(--glass-border)!important;
+  box-shadow:var(--glass-shadow)!important;
+  cursor:pointer;
+}
+.cal-sum-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-bottom:5px;
+}
+.cal-sum-date{font-size:.9rem;font-weight:800;line-height:1.18;color:var(--ink)}
+.cal-sum-hijri{font-size:.69rem;font-weight:600;color:var(--muted);margin-top:1px}
+.cal-sum-right{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.cal-sum-more{
+  display:inline-flex;align-items:center;gap:2px;
+  min-height:28px!important;height:28px;padding:0 9px;
+  border-radius:999px;border:1px solid rgba(37,99,235,.28);
+  background:rgba(37,99,235,.1);color:#1d4ed8;
+  font-size:.7rem;font-weight:800;white-space:nowrap;cursor:pointer;
+}
+[data-theme="dark"] .cal-sum-more{
+  background:rgba(96,165,250,.18);border-color:rgba(96,165,250,.34);color:#93c5fd;
+}
+.cal-sum-more svg{width:12px;height:12px;flex:0 0 auto}
+.cal-sum-badges{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}
+.cal-sum-badge{
+  display:inline-flex;align-items:center;padding:1.5px 7px;border-radius:999px;
+  font-size:.62rem;font-weight:700;white-space:nowrap;
+  background:rgba(148,163,184,.14);color:var(--muted);
+}
+.cal-sum-badge.hol{background:rgba(229,57,53,.13);color:#b91c1c}
+.cal-sum-badge.we{background:rgba(245,158,11,.15);color:#b45309}
+[data-theme="dark"] .cal-sum-badge.hol{background:rgba(239,68,68,.22);color:#fca5a5}
+[data-theme="dark"] .cal-sum-badge.we{background:rgba(245,158,11,.22);color:#fde68a}
+.cal-sum-list{
+  display:flex;flex-direction:column;gap:4px;margin:0;
+  max-height:76px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+}
+.cal-sum-list::-webkit-scrollbar{display:none}
+.cal-sum-item{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:5px 8px;border-radius:9px;
+  background:rgba(148,163,184,.08);
+  border:1px solid var(--glass-line);
+}
+.cal-sum-item-title{font-size:.77rem;font-weight:700;color:var(--ink);line-height:1.2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-sum-item-meta{display:flex;align-items:center;flex:0 0 auto}
+.cal-sum-empty{font-size:.76rem;color:var(--muted);margin:1px 0 2px}
+
+/* Liquid Glass Day Detail Popup (#dayOverlay) above bottom nav with internal scroll */
+@keyframes kmPopIn{
+  from{opacity:0;transform:translateY(14px) scale(.97)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+#dayOverlay{
+  z-index:120!important;
+  backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
+  padding:16px 12px calc(18px + var(--safe-b))!important;
+  align-items:center!important;justify-content:center!important;
+}
+#dayOverlay .overlay-card{
+  display:flex!important;flex-direction:column!important;overflow:hidden!important;
+  max-height:calc(100dvh - 36px - var(--safe-t) - var(--safe-b))!important;
+  width:min(540px,100%)!important;
+  border-radius:24px!important;
+  padding:14px 16px!important;
+  background:var(--glass-bg-strong)!important;
+  border:1px solid var(--glass-border)!important;
+  box-shadow:0 24px 60px rgba(4,10,30,.38)!important;
+  animation:kmPopIn .2s cubic-bezier(.16,1,.3,1);
+}
+#dayOverlay .day-popup-head{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;
+  padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid var(--glass-line);
+}
+#dayOverlay .day-popup-head h2{
+  flex:1;min-width:0;text-align:center;font-size:.98rem;margin:0;line-height:1.25;
+}
+#dayOverlay .day-popup-head .icon-btn{
+  width:36px;height:36px;min-height:36px;border-radius:11px;flex:0 0 auto;
+}
+#dayPopupBody{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  padding-bottom:8px;
+}
+#dayPopupBody::-webkit-scrollbar{display:none}
+#dayOverlay .day-popup-actions{
+  flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;
+  padding-top:10px;border-top:1px solid var(--glass-line);
+}
+#dayOverlay .day-popup-actions .btn{
+  min-height:40px!important;padding:0 8px!important;font-size:.76rem!important;
+  border-radius:12px!important;white-space:nowrap;
+}
 </style>
 </head>
 <body>
@@ -1129,13 +2015,8 @@ main{
 <main id="appMain" tabindex="-1">
   <!-- DASHBOARD -->
   <section id="view-home" class="view">
-    <div class="panel-tabs" id="homeTabs" role="tablist" aria-label="Utama">
-      <button type="button" data-home-tab="overview" class="on" role="tab" aria-selected="true" data-i18n="tabOverview">Ringkasan</button>
-      <button type="button" data-home-tab="month" role="tab" aria-selected="false" data-i18n="tabMonth">Kalendar</button>
-      <button type="button" data-home-tab="upcoming" role="tab" aria-selected="false" data-i18n="upcoming">Akan Datang</button>
-    </div>
-    <div class="tab-panel scroll-y" data-home-panel="overview">
-      <div class="hero card" data-shortcut="calendar" role="button" tabindex="0" aria-label="Buka Kalendar">
+    <div class="tab-panel" data-home-panel="overview">
+      <div class="hero card" data-shortcut="calendar" role="button" tabindex="0" aria-label="Buka Kalendar" hidden>
         <div>
           <div class="hero-date" id="heroDate">–</div>
           <div class="hero-hijri" id="heroHijri">–</div>
@@ -1147,48 +2028,37 @@ main{
       <div id="salaryChip"></div>
       <div class="grid-2" id="dashCards"></div>
     </div>
-    <div class="tab-panel scroll-y" data-home-panel="month" hidden>
-      <div class="card">
-        <div class="card-head"><h2 id="dashMonthTitle">–</h2>
-          <button class="btn btn-ghost btn-sm" data-go="calendar" data-i18n="openCalendar">Buka Kalendar</button></div>
-        <div id="dashCalendar"></div>
-        <div class="legend" id="legendHome"></div>
-      </div>
-    </div>
-    <div class="tab-panel" data-home-panel="upcoming" hidden>
-      <div class="card" style="flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden">
-        <div class="card-head"><h2 data-i18n="upcoming">Akan Datang</h2>
-          <button class="btn btn-ghost btn-sm" data-go="agenda" data-i18n="seeAll">Lihat Semua</button></div>
-        <div id="dashUpcoming" class="panel-scroll"></div>
-      </div>
-    </div>
   </section>
 
   <!-- CALENDAR -->
   <section id="view-calendar" class="view" hidden>
-    <div class="panel-tabs" id="calTabs" role="tablist" aria-label="Kalendar">
-      <button type="button" data-cal-tab="grid" class="on" role="tab" aria-selected="true" data-i18n="calendar">Kalendar</button>
-      <button type="button" data-cal-tab="detail" role="tab" aria-selected="false" data-i18n="tabDayDetail">Butiran Hari</button>
-    </div>
     <div class="cal-split">
       <div class="card" id="calMainCard">
         <div class="cal-toolbar">
-          <button id="btnPrevMonth" class="icon-btn" aria-label="Bulan sebelum">‹</button>
+          <button id="btnPrevMonth" class="icon-btn" aria-label="Bulan sebelum">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
           <div class="cal-title-wrap">
             <h2 id="calTitle">–</h2><div class="muted small" id="calHijriTitle">–</div>
           </div>
-          <button id="btnToday" class="btn btn-ghost btn-sm" data-i18n="today">Hari Ini</button>
-          <button id="btnNextMonth" class="icon-btn" aria-label="Bulan seterusnya">›</button>
+          <div class="cal-toolbar-controls">
+            <button id="btnToday" class="btn btn-ghost btn-sm" data-i18n="today">Hari Ini</button>
+            <div class="seg" id="calModeSeg" role="group" aria-label="Paparan kalendar">
+              <button type="button" data-mode="month" class="on" aria-pressed="true" data-i18n="month">Bulan</button>
+              <button type="button" data-mode="year" aria-pressed="false" data-i18n="year">Tahun</button>
+            </div>
+          </div>
+          <button id="btnNextMonth" class="icon-btn" aria-label="Bulan seterusnya">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
         </div>
-        <div class="seg" id="calModeSeg">
-          <button data-mode="month" class="on" aria-pressed="true" data-i18n="month">Bulan</button>
-          <button data-mode="year" aria-pressed="false" data-i18n="year">Tahun</button>
+        <div class="chips-fade-wrap">
+          <div class="chips" id="filterChips"></div>
         </div>
-        <div class="chips" id="filterChips"></div>
         <div id="monthCalendar"></div>
         <div id="yearCalendar" hidden></div>
-        <div class="legend" id="legendCal"></div>
       </div>
+      <div class="card" id="calSummaryCard"></div>
       <div class="card" id="dayDetailCard" hidden><div id="dayDetail"></div></div>
     </div>
   </section>
@@ -1198,18 +2068,32 @@ main{
     <div class="card">
       <div class="card-head"><h2 data-i18n="agenda">Agenda</h2>
         <button class="btn btn-primary btn-sm" id="btnAddEvent">＋ <span data-i18n="addEvent">Acara</span></button></div>
-      <div class="chips" id="agendaChips"></div>
+      <div class="chips-fade-wrap">
+        <div class="chips" id="agendaChips"></div>
+      </div>
       <div id="agendaList"></div>
     </div>
   </section>
 
-  <!-- HOLIDAYS -->
+  <!-- HOLIDAYS (Combined Umum | Sekolah KPM) -->
   <section id="view-holidays" class="view" hidden>
     <div class="card">
-      <div class="card-head"><h2 data-i18n="holidays">Cuti Umum</h2>
-        <select id="selHolidayYear" class="inline-select"></select></div>
-      <p class="muted small" id="holidayNote"></p>
-      <div id="holidayList"></div>
+      <div class="cuti-head-row">
+        <h2 data-i18n="holidays">Cuti</h2>
+        <div class="seg" id="cutiYearSeg" role="tablist" aria-label="Tahun"></div>
+      </div>
+      <div class="seg" id="cutiTabSeg" role="tablist" aria-label="Cuti">
+        <button type="button" data-cuti-tab="umum" class="on" role="tab" aria-selected="true">Umum</button>
+        <button type="button" data-cuti-tab="sekolah" role="tab" aria-selected="false">Sekolah KPM</button>
+      </div>
+      <select id="selHolidayYear" class="inline-select" hidden></select>
+      <div id="cutiUmumPanel">
+        <p class="muted small" id="holidayNote"></p>
+        <div id="holidayList"></div>
+      </div>
+      <div id="cutiSekolahPanel" hidden>
+        <div id="schoolBoxCombined"></div>
+      </div>
     </div>
   </section>
 
@@ -1228,7 +2112,7 @@ main{
       <button type="button" data-prayer-tab="today" class="on" role="tab" aria-selected="true" data-i18n="today">Hari Ini</button>
       <button type="button" data-prayer-tab="table" role="tab" aria-selected="false" data-i18n="monthlySchedule">Jadual Bulanan</button>
     </div>
-    <div class="tab-panel" data-prayer-panel="today" style="overflow-y:auto;scrollbar-width:none">
+    <div class="tab-panel" data-prayer-panel="today">
       <div id="prayerPage"></div>
     </div>
     <div class="tab-panel" data-prayer-panel="table" hidden>
@@ -1258,6 +2142,11 @@ main{
     </div>
   </section>
 
+  <!-- DAY PLANNER -->
+  <section id="view-planner" class="view" hidden>
+    <div id="plannerRoot"></div>
+  </section>
+
   <!-- WIDGETS PREVIEW -->
   <section id="view-widgets" class="view" hidden>
     <div class="card wg-head-card">
@@ -1269,22 +2158,23 @@ main{
       </div>
       <div class="wg-controls">
         <div class="wg-ctrl-group">
-          <span class="wg-ctrl-label" data-i18n="wgModeLabel">Mod kaca</span>
-          <div class="wg-seg" id="wgModeSeg" role="group" aria-label="Mod kaca">
+          <span class="wg-ctrl-label" data-i18n="wgModeLabel">Pratonton mod</span>
+          <div class="wg-seg" id="wgModeSeg" role="group" aria-label="Pratonton mod">
             <button type="button" data-wg-mode="auto" class="on" aria-pressed="true" data-i18n="wgAuto">Auto</button>
             <button type="button" data-wg-mode="light" aria-pressed="false" data-i18n="themeLight">Cerah</button>
             <button type="button" data-wg-mode="dark" aria-pressed="false" data-i18n="themeDark">Gelap</button>
           </div>
+          <p class="wg-sub-text" style="margin:6px 0 0;font-size:.76rem" data-i18n="wgModeRealNote">Mod widget sebenar ditukar dalam app widget.</p>
         </div>
         <div class="wg-ctrl-group">
-          <span class="wg-ctrl-label" data-i18n="wgSizeLabel">Saiz widget</span>
-          <div class="wg-seg" id="wgSizeSeg" role="group" aria-label="Saiz widget">
+          <span class="wg-ctrl-label" data-i18n="wgSizeLabel">Saiz widget (pratonton sahaja)</span>
+          <div class="wg-seg" id="wgSizeSeg" role="group" aria-label="Saiz widget pratonton sahaja">
             <button type="button" data-wg-size="wide" class="on" aria-pressed="true" data-i18n="wgWide">Luas</button>
             <button type="button" data-wg-size="compact" aria-pressed="false" data-i18n="wgCompact">Padat</button>
           </div>
         </div>
         <div class="wg-ctrl-group wg-ctrl-walls">
-          <span class="wg-ctrl-label" data-i18n="wgWallLabel">Wallpaper ujian</span>
+          <span class="wg-ctrl-label" data-i18n="wgWallLabel">Wallpaper ujian (pratonton sahaja)</span>
           <div class="wg-walls" id="wgWallSeg" role="group" aria-label="Wallpaper ujian">
             <button type="button" class="wg-wall-btn on" data-wg-wall="night" aria-pressed="true">
               <span class="wg-wall-swatch" style="background:linear-gradient(135deg,#0b1a3d,#2b5fff)"></span>
@@ -1305,6 +2195,9 @@ main{
           </div>
         </div>
       </div>
+      <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <button type="button" class="btn btn-primary btn-sm" id="btnOpenWidgetSettings" data-i18n="wgOpenSettings">Buka tetapan widget</button>
+      </div>
     </div>
     <div id="wgStage" class="wg-stage wall-night glass-dark">
       <div class="wg-stage-meta">
@@ -1317,6 +2210,11 @@ main{
       <summary data-i18n="wgNoteSummary">Nota Android</summary>
       <p class="wg-note" data-i18n="wgNote">Nota Android: Launcher Android tidak menyokong blur latar masa-nyata untuk Glance AppWidget, jadi APK asli menggunakan lapisan kaca XML lutsinar dengan biasan cahaya atas dan garisan tepi halus yang sepadan dengan pratonton ini.</p>
     </details>
+  </section>
+  <!-- MORE (2-column Bento Grid) -->
+  <section id="view-more" class="view" hidden>
+    <div class="card-head" style="margin:2px 4px 10px"><h2 data-i18n="more">Lagi</h2></div>
+    <div class="bento-grid" id="moreBento"></div>
   </section>
 </main>
 
@@ -1344,8 +2242,9 @@ main{
     </div>
     <div id="dayPopupBody"></div>
     <div class="day-popup-actions">
-      <button class="btn btn-ghost" id="btnDayOpenCal" data-i18n="openCalendar">Buka Kalendar</button>
-      <button class="btn btn-primary" id="btnDayAddEvent">＋ <span data-i18n="addEvent">Acara</span></button>
+      <button type="button" class="btn btn-ghost" id="btnDayOpenCal" data-i18n="openCalendar">Buka Kalendar</button>
+      <button type="button" class="btn btn-ghost" id="btnDayPlanner">Perancang</button>
+      <button type="button" class="btn btn-primary" id="btnDayAddEvent">＋ <span data-i18n="addEvent">Acara</span></button>
     </div>
   </div>
 </div>
@@ -2214,6 +3113,8 @@ const S = Object.assign({ state: 'KUL', zone: 'WLY01', lang: 'ms', theme: 'syste
 S.salary = Object.assign({ enabled:false, type:'fixed', day:25, anchor:kmNowMYT().iso,
   adjust:'before', label:'' }, S.salary || {});
 let personal = store.get('events', []);
+let plannerData = store.get('planner', {});
+let plannerDate = kmNowMYT().iso, plannerFilter = 'all', plannerEditId = null, plannerNoteTimer = null;
 let view = 'home', calMode = 'month';
 const todayMYT = () => kmNowMYT().iso;
 let selectedDate = todayMYT();
@@ -2231,7 +3132,7 @@ const I18N = {
     notifyNote:'Peringatan berfungsi semasa aplikasi dibuka / di latar belakang PWA yang disokong. Azan tidak dimainkan secara automatik.',
     install:'Pasang Aplikasi', about:'Perihal & Sumber Data', supportApp:'Sokong App', donateCardT:'Suka KALENDAR MALAYSIA?', donateCardS:'App ini percuma. Sumbangan sukarela seikhlas hati membantu sokong pembangunan, data cuti dan penyelenggaraan app.', donateGo:'Donate', donateTitle:'Sumbangan Sukarela', donateSub:'Imbas DuitNow QR ini dengan app bank atau e-wallet anda. Jumlah anda tentukan sendiri.', donateAny:'Seikhlas hati', donateNote:'Guna telefon yang sama? Tekan Simpan QR, kemudian imbas dari galeri dalam app bank anda. Tiada paksaan, semua fungsi kekal percuma.', donateSave:'Simpan QR', donateShare:'Kongsi', openCalendar:'Buka Kalendar', swipeHint:'Swipe kiri / kanan untuk alih halaman', close:'Tutup', weekend:'Hujung minggu', workday:'Hari bekerja', upcoming:'Akan Datang',
     seeAll:'Lihat Semua', today:'Hari Ini', month:'Bulan', year:'Tahun', agenda:'Agenda', addEvent:'Acara',
-    holidays:'Cuti Umum', school:'Sekolah KPM', monthlySchedule:'Jadual Bulanan', myEvents:'Acara Saya',
+    holidays:'Cuti', school:'Sekolah KPM', monthlySchedule:'Jadual Bulanan', myEvents:'Acara Saya',
     eventsNote:'Acara peribadi disimpan dalam peranti ini sahaja dan tidak bercampur dengan data rasmi.',
     evTitle:'Tajuk', evDesc:'Penerangan', evStart:'Tarikh Mula', evEnd:'Tarikh Tamat', evAllDay:'Sepanjang hari',
     evStartTime:'Masa Mula', evEndTime:'Masa Tamat', evCategory:'Kategori', evRepeat:'Ulang', evReminder:'Peringatan',
@@ -2243,7 +3144,7 @@ const I18N = {
     retry:'Cuba Semula', prayerFail:'Waktu solat rasmi tidak dapat diambil buat masa ini.',
     prayerFailNote:'Tiada waktu anggaran dipaparkan. Semak sambungan internet dan cuba semula, atau semak e-solat.gov.my.',
     nextHoliday:'Cuti Umum Seterusnya', nextSchool:'Cuti Sekolah Seterusnya', nextFestival:'Perayaan / Hari Islam Seterusnya',
-    schoolToday:'Status Sekolah Hari Ini', inDays:n=>n===0?'Hari ini':n===1?'Esok':`Lagi ${n} hari`, ongoing:'Sedang berlangsung',
+    schoolToday:'Status Sekolah Hari Ini', inDays:n=>n===0?'Hari ini':n===1?'Esok':`${n} hari lagi`, ongoing:'Sedang berlangsung',
     daysLeft:n=>`${n} hari lagi`, schoolOn:'Hari persekolahan', schoolOff:'Cuti sekolah',
     federal:'Persekutuan', stateH:'Negeri', special:'Cuti Khas', replacement:'Cuti Ganti', schoolT:'Sekolah',
     festival:'Perayaan', personal:'Peribadi', islamic:'Islam', cultural:'Budaya', all:'Semua',
@@ -2268,7 +3169,7 @@ const I18N = {
     installFileDesc:'Fail HTML yang dibuka terus dari Files atau WhatsApp tak boleh dipasang sebagai app. Upload folder penuh ke hosting HTTPS, kemudian buka link itu dalam Safari.',
     installHttpsTitle:'Link HTTPS diperlukan.',
     installHttpsDesc:'Buka versi online app ini melalui alamat HTTPS untuk pasang ke skrin utama.',
-    dataNote:(y,s)=>`Senarai cuti umum ${y} untuk ${s} (persekutuan + negeri + cuti khas + cuti ganti).`,
+    dataNote:(y,s)=>`${s} • Cuti umum ${y}`,
     group:'Kumpulan', sessionStart:'Sesi bermula', lastDay:'Hari terakhir', breaks:'Cuti penggal & perayaan',
     date:'Tarikh', hijri:'Hijri', obligatory:'Solat fardu', extra:'Tambahan',
     outsideData:'Data rasmi tersedia untuk 2026–2027. Tahun lain akan ditambah apabila jadual rasmi diterbitkan.',
@@ -2310,13 +3211,23 @@ const I18N = {
     salaryGovDesc:'Tarikh pembayaran emolumen penjawat awam persekutuan mengikut jadual JANM. Semak e-Penyata Gaji untuk pengesahan.',
     toImsakTomorrow:'Baki ke Imsak esok',
     widgets:'Widget', previewWidgetsBtn:'Pratonton Widget Liquid Glass',
+    planner:'Perancang Harian', plAdd:'Tambah Tugas', plEdit:'Kemaskini Tugas', plCancel:'Batal',
+    plPlaceholder:'Tulis tugas hari ini...', plAll:'Semua', plWork:'Kerja', plPersonal:'Peribadi', plIbadah:'Ibadah',
+    plHigh:'Tinggi', plMedium:'Sederhana', plLow:'Rendah',
+    plToday:'Hari Ini', plNoteTitle:'Nota & Refleksi Harian',
+    plNotePh:'Catat nota penting, kesyukuran atau refleksi hari ini...',
+    plSaved:'Tersimpan', plEmpty:'Tiada tugas untuk hari ini lagi.',
+    plEmptyFilter:'Tiada tugas dalam kategori ini.',
+    plProgress:'Kemajuan', plDone:'selesai', plDeleted:'Tugas dipadam.',
+    plAdded:'Tugas ditambah.', plUpdated:'Tugas dikemas kini.', plNeedTitle:'Sila masukkan tajuk tugas.',
     wgTitle:'Widget Android · Liquid Glass',
     wgSub:'Pratonton langsung 4 widget skrin utama Android gaya ultra-clear lutsinar menggunakan data kalendar dan zon JAKIM semasa.',
-    wgModeLabel:'Mod kaca', wgAuto:'Auto', wgSizeLabel:'Saiz widget', wgWide:'Luas', wgCompact:'Padat',
-    wgWallLabel:'Wallpaper ujian', wgWallNight:'Malam', wgWallSky:'Langit', wgWallEmerald:'Rimba', wgWallGeo:'Abstrak',
+    wgModeLabel:'Pratonton mod', wgModeRealNote:'Mod widget sebenar ditukar dalam app widget.', wgOpenSettings:'Buka tetapan widget',
+    wgAuto:'Auto', wgSizeLabel:'Saiz widget (pratonton sahaja)', wgWide:'Luas', wgCompact:'Padat',
+    wgWallLabel:'Wallpaper ujian (pratonton sahaja)', wgWallNight:'Malam', wgWallSky:'Langit', wgWallEmerald:'Rimba', wgWallGeo:'Abstrak',
     wgTapHint:'Tekan mana-mana widget untuk buka halaman',
     wgNoteSummary:'Nota Android',
-    wgNote:'Nota Android: Launcher Android tidak menyokong blur latar masa-nyata untuk Glance AppWidget, jadi APK asli menggunakan lapisan kaca XML lutsinar dengan biasan cahaya atas dan garisan tepi halus yang sepadan dengan pratonton ini.',
+    wgNote:'Nota Android: Widget Android menggunakan drawable XML separa lutsinar (bukan blur latar masa-nyata). Mod kaca Auto, Cerah dan Gelap, negeri serta zon solat widget ditukar dalam app widget Android.',
     wgDailyName:'Kalendar Harian', wgPrayerName:'Waktu Solat', wgMonthName:'Kalendar Bulanan', wgHolidayName:'Cuti Akan Datang',
     wgPublicHol:'Cuti umum', wgStateHol:'Cuti negeri', wgSchoolHol:'Cuti sekolah', wgNoEvents:'Tiada acara hari ini',
     wgNextHol:'CUTI SETERUSNYA', wgAllStates:'Semua negeri', wgMonthHol:'Cuti umum/negeri bulan ini',
@@ -2366,7 +3277,7 @@ const I18N = {
     installFileDesc:'An HTML file opened directly from Files or WhatsApp cannot be installed as an app. Upload the full folder to HTTPS hosting, then open that link in Safari.',
     installHttpsTitle:'An HTTPS link is required.',
     installHttpsDesc:'Open the online version of this app through its HTTPS address to install it to the home screen.',
-    dataNote:(y,s)=>`${y} public holidays for ${s} (federal + state + special + replacement).`,
+    dataNote:(y,s)=>`${s} • ${y} public holidays`,
     group:'Group', sessionStart:'Session begins', lastDay:'Last school day', breaks:'Term & festive breaks',
     date:'Date', hijri:'Hijri', obligatory:'Obligatory prayers', extra:'Additional',
     outsideData:'Official data covers 2026–2027. Further years will be added when official schedules are published.',
@@ -2408,13 +3319,23 @@ const I18N = {
     salaryGovDesc:'Federal civil servant emolument payment date from the JANM schedule. Check e-Penyata Gaji to confirm.',
     toImsakTomorrow:'Until tomorrow\'s Imsak',
     widgets:'Widgets', previewWidgetsBtn:'Preview Liquid Glass Widgets',
+    planner:'Day Planner', plAdd:'Add Task', plEdit:'Update Task', plCancel:'Cancel',
+    plPlaceholder:'Write today\'s task...', plAll:'All', plWork:'Work', plPersonal:'Personal', plIbadah:'Ibadah',
+    plHigh:'High', plMedium:'Medium', plLow:'Low',
+    plToday:'Today', plNoteTitle:'Daily Notes & Reflection',
+    plNotePh:'Jot down key notes, gratitude, or reflection for today...',
+    plSaved:'Saved', plEmpty:'No tasks for this day yet.',
+    plEmptyFilter:'No tasks in this category.',
+    plProgress:'Progress', plDone:'done', plDeleted:'Task deleted.',
+    plAdded:'Task added.', plUpdated:'Task updated.', plNeedTitle:'Please enter a task title.',
     wgTitle:'Android Widgets · Liquid Glass',
     wgSub:'Live preview of the 4 Android home screen widgets in ultra-clear translucent glass using your current calendar data and JAKIM zone.',
-    wgModeLabel:'Glass mode', wgAuto:'Auto', wgSizeLabel:'Widget size', wgWide:'Wide', wgCompact:'Compact',
-    wgWallLabel:'Test wallpaper', wgWallNight:'Night', wgWallSky:'Sky', wgWallEmerald:'Emerald', wgWallGeo:'Abstract',
+    wgModeLabel:'Preview mode', wgModeRealNote:'Real widget mode is changed inside the widget app.', wgOpenSettings:'Open widget settings',
+    wgAuto:'Auto', wgSizeLabel:'Widget size (preview only)', wgWide:'Wide', wgCompact:'Compact',
+    wgWallLabel:'Test wallpaper (preview only)', wgWallNight:'Night', wgWallSky:'Sky', wgWallEmerald:'Emerald', wgWallGeo:'Abstract',
     wgTapHint:'Tap any widget to open its page',
     wgNoteSummary:'Android note',
-    wgNote:'Android note: Android launchers do not support real-time backdrop blur behind Glance AppWidget surfaces, so the native APK uses layered translucent XML glass with top specular sheen and fine hairline edges matching this preview.',
+    wgNote:'Android note: Android widgets use translucent XML drawables (not real-time backdrop blur). Auto, Light and Dark glass mode, state and prayer zone are changed inside the Android widget app.',
     wgDailyName:'Daily Calendar', wgPrayerName:'Prayer Times', wgMonthName:'Monthly Calendar', wgHolidayName:'Upcoming Holidays',
     wgPublicHol:'Public holiday', wgStateHol:'State holiday', wgSchoolHol:'School break', wgNoEvents:'No events today',
     wgNextHol:'NEXT HOLIDAY', wgAllStates:'All states', wgMonthHol:'Public/State holidays this month',
@@ -2490,7 +3411,7 @@ function salaryEventsBetween(a, b) {
   const custom = String(S.salary.label || '').trim().slice(0, 40);
   return kmSalaryDatesBetween(S.salary, a, b, S.state).map(date => ({
     id: 'salary-' + date, date, end: date, type: 'salary', cat: 'personal', allDay: true,
-    titleMs: '💰 ' + (custom || 'Gaji'), titleEn: '💰 ' + (custom || 'Payday'),
+    titleMs: custom || 'Gaji', titleEn: custom || 'Payday',
     descMs: S.salary.type === 'gov'
       ? 'Tarikh pembayaran emolumen penjawat awam persekutuan mengikut jadual JANM. Semak e-Penyata Gaji untuk pengesahan.'
       : 'Hari gaji peribadi mengikut corak yang anda pilih dalam Tetapan.',
@@ -2507,18 +3428,61 @@ function allEventsBetween(a, b) {
   return kmEventsBetween(a, b, S.state).concat(personalBetween(a, b), salaryEventsBetween(a, b))
     .filter(passFilter).sort((x, y) => x.date.localeCompare(y.date));
 }
+function eventCatKey(e) {
+  if (e.type === 'federal') return 'federal';
+  if (['state','special','replacement'].includes(e.type)) return 'state';
+  if (e.type === 'school') return 'school';
+  if (e.type === 'personal' || e.type === 'salary') return 'personal';
+  if (e.cat === 'islamic') return 'islamic';
+  return 'cultural';
+}
+function eventCatName(ck) {
+  return ({ federal: t('federal'), state: t('stateH'), school: t('schoolT'),
+            islamic: t('islamic'), cultural: t('cultural'), personal: t('personal') })[ck] || t('personal');
+}
+function walletIconSvg(size) {
+  const s = size || 16;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:${s}px;height:${s}px" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14h2"/></svg>`;
+}
+function holidayScopeLabel(e) {
+  if (!e || !e.states || !['federal','state','special','replacement'].includes(e.type)) return '';
+  if (e.states.length >= 16) return S.lang === 'en' ? 'All states' : 'Semua negeri';
+  const sorted = [...e.states].sort().join(',');
+  if (sorted === 'KUL,LBN,PJY') return S.lang === 'en' ? 'FT KL, Labuan & Putrajaya' : 'WP KL, Labuan & Putrajaya';
+  if (e.states.length === 1) return stateName(e.states[0]);
+  if (e.states.length <= 2) return e.states.map(stateName).join(', ');
+  return S.lang === 'en' ? `${e.states.length} states` : `${e.states.length} negeri`;
+}
+function fmtCountdownPill(e) {
+  const today = todayMYT();
+  const diff = kmDiffDays(today, e.date);
+  if (e.date <= today && today <= (e.end || e.date)) {
+    return { label: S.lang === 'en' ? 'Today' : 'Hari ini', cls: 'today' };
+  }
+  if (diff === 1) return { label: S.lang === 'en' ? 'Tomorrow' : 'Esok', cls: '' };
+  if (diff > 1) return { label: t('inDays')(diff), cls: '' };
+  return { label: S.lang === 'en' ? 'Past' : 'Lepas', cls: 'past' };
+}
 function eventRow(e, showYear) {
   const d = kmParseISO(e.date);
-  const range = e.end && e.end !== e.date ? ` – ${fmtDate(e.end)}` : '';
+  const dow = DOW[S.lang][d.getUTCDay()];
+  const hasRange = e.end && e.end !== e.date;
+  const rangeTxt = hasRange ? ` · ${fmtDate(e.date)} – ${fmtDate(e.end)}` : '';
   const time = e.type === 'personal' && !e.allDay ? ` · ${e.startTime}–${e.endTime}` : '';
+  const ck = eventCatKey(e);
+  const scope = holidayScopeLabel(e);
+  const cd = fmtCountdownPill(e);
+  const titleIco = e.type === 'salary' ? `<span class="ev-title-ico">${walletIconSvg(16)}</span>` : '';
+  const desc = e.type === 'salary' ? evDesc(e) : (e.type === 'personal' && e.desc ? e.desc : '');
   return `<button class="event-row" data-date="${e.date}">
-    <span class="date-badge"><span class="d">${d.getUTCDate()}</span><br>
+    <span class="date-badge ${ck}"><span class="d">${d.getUTCDate()}</span><br>
     <span class="m">${MONTHS[S.lang][d.getUTCMonth()].slice(0,3)}${showYear ? ' ' + d.getUTCFullYear() : ''}</span></span>
-    <span class="event-main"><span class="event-title">${esc(evTitle(e))}</span>
-    <span class="event-sub" style="display:block">${tagHtml(e)}${fmtDate(e.date)}${range}${time}</span>
-    ${e.type === 'salary' ? `<span class="event-sub" style="display:block">${esc(evDesc(e))}</span>` : ''}
-    ${e.type === 'personal' && e.desc ? `<span class="event-sub" style="display:block">${esc(e.desc)}</span>` : ''}
-    </span></button>`;
+    <span class="event-main">
+      <span class="event-title">${titleIco}<span>${esc(evTitle(e))}</span></span>
+      <span class="event-meta-row"><span class="cat-chip-inline ${ck}">${esc(eventCatName(ck))}</span><span>${esc(dow)}${rangeTxt}${time}${scope ? ' · ' + esc(scope) : ''}</span></span>
+      ${desc ? `<span class="event-desc">${esc(desc)}</span>` : ''}
+    </span>
+    <span class="ev-countdown-pill ${cd.cls}">${cd.label}</span></button>`;
 }
 function legendHtml() {
   return [['federal',t('federal')],['state',t('stateH')],['school',t('schoolT')],
@@ -2526,9 +3490,12 @@ function legendHtml() {
     .map(([c,l]) => `<span><i class="dot ${c}"></i>${l}</span>`).join('');
 }
 function chipsHtml() {
+  const dotCol = { federal:'var(--cat-federal)', state:'var(--cat-state)', school:'var(--cat-school)',
+    islamic:'var(--cat-islamic)', cultural:'var(--cat-cultural)', personal:'var(--cat-personal)' };
+  const tick = '<svg class="chip-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>';
   return [['federal',t('federal')],['state',t('stateH')],['school',t('schoolT')],
     ['islamic',t('islamic')],['cultural',t('cultural')],['personal',t('personal')]]
-    .map(([c,l]) => `<button class="chip ${filters.has(c)?'on':''}" data-filter="${c}" aria-pressed="${filters.has(c)}">${l}</button>`).join('');
+    .map(([c,l]) => `<button type="button" class="chip ${filters.has(c)?'on':''}" data-filter="${c}" aria-pressed="${filters.has(c)}"><i class="chip-dot" style="background:${dotCol[c]}"></i><span>${l}</span>${tick}</button>`).join('');
 }
 
 /* ---------- prayer data ---------- */
@@ -2555,49 +3522,85 @@ async function prayerDay(iso) {
   const rec = await loadPrayerMonth(S.zone, y, m);
   return { day: rec.days[iso] || null, rec };
 }
-function zoneLabel() {
+function zonePlace() {
   const z = kmZone(S.zone);
-  const place = S.zone === 'WLY01' ? 'Kuala Lumpur' : z[2].split(',')[0];
-  return `${place} · ${S.zone}`;
+  return S.zone === 'WLY01' ? 'Kuala Lumpur' : z[2].split(',')[0].trim();
+}
+function zoneLabel() {
+  return `${zonePlace()} · ${S.zone}`;
+}
+function fmtHumanCountdown(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const totalMin = Math.floor(s / 60);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (S.lang === 'en') {
+    if (totalMin < 1) return '< 1 min';
+    if (h === 0) return `in ${m} min`;
+    if (m === 0) return `in ${h} hr`;
+    return `in ${h} hr ${m} min`;
+  }
+  if (totalMin < 1) return 'Kurang 1 minit lagi';
+  if (h === 0) return `${m} minit lagi`;
+  if (m === 0) return `${h} jam lagi`;
+  return `${h} jam ${m} minit lagi`;
 }
 function prayerCellsHtml(day, nextKey) {
   const h = day.hijri ? kmHijriFromJakim(day.hijri) : kmHijri(day.date);
   const ramadan = h && h.m === 9;
-  return KM_PRAYER_FIELDS.map(([key, ms, en, oblig]) => {
+  return KM_PRAYER_FIELDS.map(([key, ms, en]) => {
     const keyCls = ramadan && ['imsak','fajr','maghrib'].includes(key) ? ' ramadan-key' : '';
     return `<div class="prayer-cell ${key===nextKey?'next':''}${keyCls}" data-prayer-key="${key}">
-      <div class="pn">${S.lang==='en'?en:ms}${oblig?'':' ·'}</div>
+      <div class="pn">${S.lang==='en'?en:ms}</div>
       <div class="pt">${day[key] || t('notProvided')}</div></div>`;
   }).join('');
 }
 async function renderPrayerWidget(el, big) {
   if (!el) return;
   const seq = ++prayerRenderSeq, zoneAtStart = S.zone;
-  el.innerHTML = `<div class="prayer-error" role="status"><b>🕌 ${zoneLabel()}</b><p class="muted">${t('loading')}</p></div>`;
+  const pinSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>`;
+  el.innerHTML = `<div class="prayer-error" role="status"><b>${zonePlace()}</b><p class="muted">${t('loading')}</p></div>`;
   const now = kmNowMYT();
   const { day, rec } = await prayerDay(now.iso);
   const tomorrow = await prayerDay(kmAddDays(now.iso, 1));
-  if (seq !== prayerRenderSeq || zoneAtStart !== S.zone) return; /* zon bertukar semasa fetch */
+  if (seq !== prayerRenderSeq || zoneAtStart !== S.zone) return;
   if (!day) {
-    el.innerHTML = `<div class="prayer-error"><b>🕌 ${zoneLabel()}</b>
+    el.innerHTML = `<div class="prayer-error"><b>${zonePlace()}</b>
       <p>${t('prayerFail')}</p><p class="muted small">${t('prayerFailNote')}</p>
       <button class="btn btn-primary btn-sm" data-retry-prayer>${t('retry')}</button></div>`;
     return;
   }
   const np = kmNextPrayer(day, tomorrow.day, now.pseudo);
   const h = kmHijriFromJakim(day.hijri) || kmHijri(now.iso);
+  const todays = kmEventsOn(now.iso, S.state).filter(e => e.type !== 'school');
+  let progPct = 0;
+  if (np.current && np.next && np.next.at > np.current.at) {
+    progPct = Math.max(0, Math.min(100, Math.round(((now.pseudo - np.current.at) / (np.next.at - np.current.at)) * 100)));
+  }
   el.innerHTML = `<div class="prayer-hero" ${el.id==='prayerWidget'?`data-shortcut="prayer" role="button" tabindex="0" aria-label="${t('prayer')}"`:''}>
-    <div class="loc">🕌 ${esc(zoneLabel())}</div>
-    <div class="small" style="opacity:.9">${fmtDate(now.iso, true)} · ${kmHijriLabel(h, S.lang)}${h && h.official ? '' : ' *'}</div>
+    <div class="ph-top">
+      <div>
+        <div class="ph-date">${fmtDate(now.iso, true)}</div>
+        <div class="ph-hijri">${kmHijriLabel(h, S.lang)}${h && h.official ? '' : ' *'}</div>
+        ${todays.length ? `<div class="ph-badge">${esc(evTitle(todays[0]))}</div>` : ''}
+      </div>
+      <div class="ph-loc">${pinSvg}${esc(zonePlace())}</div>
+    </div>
     <div class="next-label">${t('nextPrayer')}</div>
-    <div class="next-name next-prayer-name">${np.next ? (S.lang==='en'?np.next.en:np.next.ms) : '–'}</div>
-    <div class="next-time next-prayer-time">${np.next ? np.next.time : ''}</div>
-    <div class="countdown">${t('countdown')}: <span class="prayer-countdown">--:--:--</span></div>
-    <div class="cur current-prayer">${np.current ? `${t('nowPrayer')}: ${S.lang==='en'?np.current.en:np.current.ms} (${np.current.time})` : ''}</div>
+    <div class="ph-next-row">
+      <div class="next-name next-prayer-name">${np.next ? (S.lang==='en'?np.next.en:np.next.ms) : '–'}</div>
+      <div class="next-time next-prayer-time">${np.next ? np.next.time : ''}</div>
+    </div>
+    <div class="countdown"><span class="prayer-countdown">–</span></div>
+    <div class="ph-prog-wrap">
+      <div class="ph-prog-meta">
+        <span class="current-prayer">${np.current ? `${S.lang==='en'?np.current.en:np.current.ms} ${np.current.time}` : ''}</span>
+        <span class="next-prayer-meta">${np.next ? `${S.lang==='en'?np.next.en:np.next.ms} ${np.next.time}` : ''}</span>
+      </div>
+      <div class="ph-prog-bar"><div class="ph-prog-fill" style="width:${progPct}%"></div></div>
+    </div>
     <div class="prayer-grid">${prayerCellsHtml(day, np.next && np.next.date === now.iso ? np.next.key : null)}</div>
-    <div class="prayer-foot">${t('dailyTimes')} · ${t('sourceJakim')} (${S.zone}) ·
-      ${rec.source === 'cache' ? `${t('cached')}${rec.error ? ' · ' + t('cacheStale') : ''} · ` : ''}${t('updated')}: ${rec.fetchedAt ? new Date(rec.fetchedAt).toLocaleString(S.lang==='en'?'en-MY':'ms-MY') : '–'}
-      <br><span style="opacity:.85">· = ${t('extra')} (Imsak, Syuruk, Dhuha)</span></div>
+    <div class="prayer-foot">${esc(zonePlace())} · ${t('sourceJakim')}${rec.source === 'cache' ? ` · ${t('cached')}` : ''}</div>
   </div>`;
   tickCountdown();
 }
@@ -2611,32 +3614,35 @@ function tickCountdown() {
     const r0 = $('ramadanCountdown');
     if (r0 && r0.dataset.target) {
       const rs = Math.max(0, Math.floor((+r0.dataset.target - now.pseudo) / 1000));
-      r0.textContent = `${String(Math.floor(rs/3600)).padStart(2,'0')}:` +
-        `${String(Math.floor(rs%3600/60)).padStart(2,'0')}:${String(rs%60).padStart(2,'0')}`;
+      r0.textContent = fmtHumanCountdown(rs);
     }
     return;
   }
   const tIso = kmAddDays(now.iso, 1);
   const rec2 = prayerMem[`${S.zone}|${+tIso.slice(0,4)}-${+tIso.slice(5,7)-1}`];
   const np = kmNextPrayer(day, rec2 && rec2.days[tIso], now.pseudo);
-  if (!np.next) { els.forEach(e => e.textContent = '--:--:--'); return; }
-  let s = Math.max(0, Math.floor((np.next.at - now.pseudo) / 1000));
-  const hh = String(Math.floor(s/3600)).padStart(2,'0'), mm = String(Math.floor(s%3600/60)).padStart(2,'0'), ss = String(s%60).padStart(2,'0');
-  els.forEach(e => e.textContent = `${hh}:${mm}:${ss}`);
+  if (!np.next) { els.forEach(e => e.textContent = '–'); return; }
+  const s = Math.max(0, Math.floor((np.next.at - now.pseudo) / 1000));
+  const human = fmtHumanCountdown(s);
+  els.forEach(e => e.textContent = human);
   document.querySelectorAll('.next-prayer-name').forEach(e =>
     e.textContent = S.lang === 'en' ? np.next.en : np.next.ms);
   document.querySelectorAll('.next-prayer-time').forEach(e => e.textContent = np.next.time);
   document.querySelectorAll('.current-prayer').forEach(e => e.textContent = np.current
-    ? `${t('nowPrayer')}: ${S.lang==='en'?np.current.en:np.current.ms} (${np.current.time})` : '');
-  /* highlight sel bergerak sendiri apabila masuk waktu baharu, tanpa re-render penuh */
+    ? `${S.lang==='en'?np.current.en:np.current.ms} ${np.current.time}` : '');
+  document.querySelectorAll('.next-prayer-meta').forEach(e => e.textContent = np.next
+    ? `${S.lang==='en'?np.next.en:np.next.ms} ${np.next.time}` : '');
+  if (np.current && np.next.at > np.current.at) {
+    const pct = Math.max(0, Math.min(100, Math.round(((now.pseudo - np.current.at) / (np.next.at - np.current.at)) * 100)));
+    document.querySelectorAll('.ph-prog-fill').forEach(f => f.style.width = `${pct}%`);
+  }
   document.querySelectorAll('.prayer-hero .prayer-cell[data-prayer-key]').forEach(c => {
     c.classList.toggle('next', np.next.date === now.iso && c.dataset.prayerKey === np.next.key);
   });
   const rEl = $('ramadanCountdown');
   if (rEl && rEl.dataset.target) {
     const rs = Math.max(0, Math.floor((+rEl.dataset.target - now.pseudo) / 1000));
-    rEl.textContent = `${String(Math.floor(rs/3600)).padStart(2,'0')}:` +
-      `${String(Math.floor(rs%3600/60)).padStart(2,'0')}:${String(rs%60).padStart(2,'0')}`;
+    rEl.textContent = fmtHumanCountdown(rs);
   }
 }
 
@@ -2711,18 +3717,18 @@ function calShortTitle(e) {
   t = t.replace(/^Pesta Kuih Bulan.*$/, 'Pesta Kuih Bulan');
   t = t.replace(/^Awal Muharram \(Maal Hijrah\)$/, 'Awal Muharram');
   t = t.replace(/\s*\(Prophet Muhammad[’']s Birthday\)$/, '');
-  t = t.replace(/^Cuti Akhir Persekolahan$/, 'Cuti Akhir Sekolah');
+  t = t.replace(/^Cuti Akhir Persekolahan$/, 'Cuti Akhir');
   t = t.replace(/^Cuti Perayaan /, 'Cuti ');
-  t = t.replace(/^Cuti Tahun Baharu Cina$/, 'Cuti T. Baharu Cina');
+  t = t.replace(/^Cuti Tahun Baharu Cina$/, 'Cuti TBC');
   t = t.replace(/^(1 Ramadan) \d{4}H$/, '$1');
   t = t.replace(/^Christmas Day$/, 'Christmas');
   t = t.replace(/ Festive Break$/, ' Break');
   t = t.replace(/^Chinese New Year Break$/, 'CNY Break');
-  t = t.replace(/^Sesi Persekolahan \d+ Bermula.*$/, 'Sesi Sekolah Bermula');
+  t = t.replace(/^Sesi Persekolahan \d+ Bermula.*$/, 'Sesi Sekolah');
   t = t.replace(/^\d+ School Session Begins.*$/, 'School Begins');
-  t = t.replace(/^Hari Terakhir Persekolahan \d+.*$/, 'Hari Terakhir Sekolah');
-  t = t.replace(/^Last School Day \d+.*$/, 'Last School Day');
-  t = t.replace(/^Cuti Pertengahan Tahun$/, 'Cuti Tengah Tahun');
+  t = t.replace(/^Hari Terakhir Persekolahan \d+.*$/, 'Akhir Sekolah');
+  t = t.replace(/^Last School Day \d+.*$/, 'Last School');
+  t = t.replace(/^Cuti Pertengahan Tahun$/, 'Cuti T. Tahun');
   t = t.replace(/^Hari Wilayah Persekutuan$/, 'Hari Wilayah');
   t = t.replace(/^Federal Territory Day$/, 'Federal Territory');
   t = t.replace(/^Keputeraan Sultan /, 'Keputeraan ');
@@ -2741,10 +3747,19 @@ function calShortTitle(e) {
    school. School breaks are labelled on their first day (and again on the
    1st if the break runs into a new month); the blue shading shows the rest. */
 function calLabelEvent(evs, iso, monthFirst) {
-  const rank = { federal:0, state:1, special:2, replacement:3, festival:4, school:5, salary:6 };
-  const eligible = evs.filter(e => e.type !== 'personal' &&
-    (e.type !== 'school' || iso === e.date || iso === monthFirst));
-  eligible.sort((a, b) => (rank[a.type] ?? 9) - (rank[b.type] ?? 9));
+  const rank = e => {
+    const k = dotClass(e);
+    if (e.type === 'federal') return 0;
+    if (e.type === 'state' || e.type === 'special' || e.type === 'replacement') return 1;
+    if (k === 'islamic') return 2;
+    if (k === 'cultural') return 3;
+    if (e.type === 'school') return 4;
+    if (e.type === 'personal') return 5;
+    return 6;
+  };
+  const eligible = evs.filter(e =>
+    e.type !== 'school' || iso === e.date || iso === monthFirst);
+  eligible.sort((a, b) => rank(a) - rank(b));
   const primary = eligible[0] || null;
   const holidayLike = eligible.filter(e =>
     ['federal','state','special','replacement','festival'].includes(e.type)).length;
@@ -2752,12 +3767,18 @@ function calLabelEvent(evs, iso, monthFirst) {
   return { primary, more: Math.max(0, more) };
 }
 
+const HIJRI_ABBR_MS = ['Muh','Saf','Raw','Raa','Jam','Jaa','Rej','Sya','Ram','Syaw','Zulq','Zulh'];
+const HIJRI_ABBR_EN = ['Muh','Saf','Raw','Raa','Jam','Jaa','Rej','Sha','Ram','Syaw','Zulq','Zulh'];
+
 function monthGridHtml(y, m, compact) {
   const first = new Date(Date.UTC(y, m, 1));
   const startOffset = first.getUTCDay();
   const daysIn = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const totalRows = Math.ceil((startOffset + daysIn) / 7);
+  const totalCells = totalRows * 7;
   const gridStart = kmAddDays(kmISO(first), -startOffset);
-  const gridEnd = kmAddDays(gridStart, 41);
+  const gridEnd = kmAddDays(gridStart, totalCells - 1);
+  const monthFirst = kmISO(first);
   const events = allEventsBetween(gridStart, gridEnd);
   const byDate = {};
   for (const e of events) {
@@ -2765,42 +3786,47 @@ function monthGridHtml(y, m, compact) {
     const end = e.end > gridEnd ? gridEnd : e.end;
     while (d <= end) { (byDate[d] ||= []).push(e); d = kmAddDays(d, 1); }
   }
+  const isSchoolDay = iso => (byDate[iso] || []).some(e =>
+    (e.type === 'school' && e.end !== e.date) || (e.type === 'school' && /Cuti|Break/.test(e.titleMs + e.titleEn)));
   const weekend = kmState(S.state)[3];
   const todayIso = todayMYT();
-  let h = `<div class="cal-grid${compact ? ' compact' : ''}">` + DOW_S[S.lang].map((d, i) => {
+  const hAbbr = S.lang === 'en' ? HIJRI_ABBR_EN : HIJRI_ABBR_MS;
+  let h = `<div class="cal-grid${compact ? ' compact' : ''}" data-rows="${totalRows}">` + DOW_S[S.lang].map((d, i) => {
     const we = weekend === 'SS' ? (i === 0 || i === 6) : (i === 5 || i === 6);
     return `<div class="cal-dow ${we?'we':''}">${d}</div>`;
   }).join('');
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < totalCells; i++) {
     const iso = kmAddDays(gridStart, i);
     const d = kmParseISO(iso);
+    const col = i % 7;
+    const isWe = weekend === 'SS' ? (col === 0 || col === 6) : (col === 5 || col === 6);
     const evs = byDate[iso] || [];
     const isHoliday = evs.some(e => ['federal','state','special','replacement'].includes(e.type));
-    const isSchool = evs.some(e => e.type === 'school' && e.end !== e.date || (e.type==='school' && /Cuti|Break/.test(e.titleMs+e.titleEn)));
+    const isSchool = isSchoolDay(iso);
+    const prevSch = isSchool && col > 0 && isSchoolDay(kmAddDays(iso, -1));
+    const nextSch = isSchool && col < 6 && isSchoolDay(kmAddDays(iso, 1));
+    const schCls = isSchool ? `school${prevSch?'':' sch-l'}${nextSch?'':' sch-r'}` : '';
     const hijri = kmHijri(iso);
-    const dots = [...new Set(evs.map(dotClass))].slice(0, 4)
-      .map(c => `<i class="dot ${c}"></i>`).join('');
-    const { primary: labelEv, more: labelMore } = calLabelEvent(evs, iso, kmISO(first));
-    const shortTitle = labelEv ? calShortTitle(labelEv) : '';
-    const labelLong = shortTitle.length > 20 || shortTitle.split(' ').some(w => w.length > 9);
-    const labelHtml = labelEv
-      ? `<span class="cal-title ${dotClass(labelEv)}">${esc(shortTitle)}</span>` : '';
-    const hasSalary = evs.some(e => e.type === 'salary');
-    const iconHtml = (labelEv || hasSalary)
-      ? `<span class="cal-ico-wrap">${labelEv ? `<span class="cal-ico" aria-hidden="true">${holidayIcon(labelEv)}</span>` : ''}${
-          hasSalary && (!labelEv || labelEv.type !== 'salary') ? '<span class="cal-salary-ico" aria-hidden="true">💰</span>' : ''}${
-          labelMore ? `<span class="cal-more">+${labelMore}</span>` : ''}</span>` : '';
+    const hFirst = !!(hijri && hijri.d === 1);
+    const { primary: labelEv } = calLabelEvent(evs, iso, monthFirst);
+    const lblText = labelEv ? calShortTitle(labelEv).replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/gu, '').trim() : '';
+    const lblCls = labelEv ? dotClass(labelEv) : '';
+    const extraDots = (labelEv
+      ? [...new Set(evs.filter(e => e !== labelEv).map(dotClass))].filter(c => c !== lblCls)
+      : [...new Set(evs.map(dotClass))])
+      .filter(c => !(isSchool && c === 'school'))
+      .slice(0, 3);
+    const dots = extraDots.map(c => `<i class="dot ${c}"></i>`).join('');
     const ariaEvents = evs.filter(e => e.type !== 'personal')
       .map(e => evTitle(e)).join(', ');
-    h += `<button class="cal-cell ${labelEv?'has-label':''} ${labelLong?'has-label-long':''} ${d.getUTCMonth()!==m?'out':''} ${isHoliday?'holiday':''} ${isSchool?'school':''}
+    h += `<button type="button" class="cal-cell ${d.getUTCMonth()!==m?'out':''} ${isWe?'we':''} ${isHoliday?'holiday':''} ${schCls}
       ${iso===todayIso?'today':''} ${iso===selectedDate?'selected':''}" data-date="${iso}"
       ${iso===todayIso?'aria-current="date"':''} aria-pressed="${iso===selectedDate}"
       aria-label="${esc(fmtDate(iso, true) + (ariaEvents ? ', ' + ariaEvents : ''))}">
-      <span class="cal-top"><span class="g">${d.getUTCDate()}</span>${iconHtml}</span>
-      ${compact ? '' : `<span class="h">${hijri ? hijri.d + ' ' + (S.lang==='en'?KM_HIJRI_MONTHS_EN:KM_HIJRI_MONTHS_MS)[hijri.m-1].slice(0,3) : ''}</span>`}
-      ${labelHtml}
-      <span class="dots">${dots}</span></button>`;
-    if (i >= startOffset + daysIn - 1 && (i + 1) % 7 === 0) break;
+      <span class="g">${d.getUTCDate()}</span>
+      ${compact ? '' : `<span class="h${hFirst?' h-first':''}">${hijri ? hijri.d + ' ' + (hAbbr[hijri.m-1] || '') : ''}</span>`}
+      ${!compact && lblText ? `<span class="ev-lbl ${lblCls}">${esc(lblText)}</span>` : ''}
+      ${dots ? `<span class="dots">${dots}</span>` : ''}</button>`;
   }
   return h + '</div>';
 }
@@ -2809,10 +3835,13 @@ function renderCalendar() {
   $('calTitle').textContent = `${MONTHS[S.lang][m]} ${y}`;
   const h1 = kmHijri(kmISO(new Date(Date.UTC(y, m, 1))));
   const h2 = kmHijri(kmISO(new Date(Date.UTC(y, m + 1, 0))));
-  const hShort = h => h ? `${h.d} ${(S.lang==='en'?KM_HIJRI_MONTHS_EN:KM_HIJRI_MONTHS_MS)[h.m-1].slice(0,3)} ${h.y}H` : '';
-  $('calHijriTitle').textContent = h1 && h2 ? `${hShort(h1)} – ${hShort(h2)}` : '';
+  const hNames = S.lang === 'en' ? KM_HIJRI_MONTHS_EN : KM_HIJRI_MONTHS_MS;
+  const hFull = h => h ? `${h.d} ${hNames[h.m-1]} ${h.y}H` : '';
+  $('calHijriTitle').textContent = h1 && h2
+    ? (h1.m === h2.m && h1.y === h2.y ? `${h1.d}–${h2.d} ${hNames[h1.m-1]} ${h1.y}H` : `${hFull(h1)} – ${hFull(h2)}`)
+    : '';
   $('filterChips').innerHTML = chipsHtml();
-  $('legendCal').innerHTML = legendHtml();
+  const leg = $('legendCal'); if (leg) leg.innerHTML = '';
   $('monthCalendar').hidden = calMode !== 'month';
   $('yearCalendar').hidden = calMode !== 'year';
   if (calMode === 'month') {
@@ -2833,11 +3862,11 @@ function renderCalendar() {
         const iso = kmISO(new Date(Date.UTC(y, mm, d)));
         cells += `<i class="${hol.has(iso)?'hol':''} ${sch.has(iso)?'sch':''} ${iso===todayMYT()?'tod':''}" aria-hidden="true">${d}</i>`;
       }
-      return `<button class="mini-month" data-month="${mm}" aria-label="${MONTHS[S.lang][mm]} ${y}"><b>${MONTHS[S.lang][mm]}</b>
+      return `<button type="button" class="mini-month" data-month="${mm}" aria-label="${MONTHS[S.lang][mm]} ${y}"><b>${MONTHS[S.lang][mm]}</b>
         <span class="mini-grid">${cells}</span></button>`;
     }).join('') + '</div>';
   }
-  renderDayDetail();
+  renderCalSummary();
 }
 async function dayDetailHtml(iso, useFilter) {
   let evs = kmEventsOn(iso, S.state).concat(personalBetween(iso, iso), salaryEventsBetween(iso, iso));
@@ -2871,27 +3900,89 @@ async function renderDayDetail() {
       <button class="btn btn-ghost btn-sm" data-add-event-day="${selectedDate}">＋ ${t('addEvent')}</button></div>`
     + await dayDetailHtml(selectedDate, true);
 }
+function renderCalSummary() {
+  const el = $('calSummaryCard'); if (!el) return;
+  const iso = selectedDate;
+  const h = kmHijri(iso);
+  const dow = kmParseISO(iso).getUTCDay();
+  const isWe = kmState(S.state)[3] === 'SS' ? (dow === 0 || dow === 6) : (dow === 5 || dow === 6);
+  const evs = kmEventsOn(iso, S.state).concat(personalBetween(iso, iso), salaryEventsBetween(iso, iso));
+  const isHol = evs.some(e => ['federal','state','special','replacement'].includes(e.type));
+  const chevSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
+  el.innerHTML = `
+    <div class="cal-sum-head">
+      <div style="min-width:0">
+        <div class="cal-sum-date">${fmtDate(iso, true)}</div>
+        <div class="cal-sum-hijri">${kmHijriLabel(h, S.lang)}</div>
+      </div>
+      <div class="cal-sum-right">
+        <button type="button" class="cal-sum-more" data-cal-detail="${iso}">${S.lang === 'en' ? 'Details' : 'Butiran'}${chevSvg}</button>
+      </div>
+    </div>
+    <div class="cal-sum-badges">
+      ${isWe ? `<span class="cal-sum-badge we">${t('weekend')}</span>` : (isHol ? '' : `<span class="cal-sum-badge">${t('workday')}</span>`)}
+      ${isHol ? `<span class="cal-sum-badge hol">${t('holidays')}</span>` : ''}
+    </div>
+    ${evs.length ? `<div class="cal-sum-list">${evs.map(e => {
+      const ck = dotClass(e);
+      return `<div class="cal-sum-item">
+        <div class="cal-sum-item-title">${esc(evTitle(e))}</div>
+        <div class="cal-sum-item-meta"><span class="cat-chip-inline ${ck}">${esc(eventCatName(ck))}</span></div>
+      </div>`;
+    }).join('')}</div>` : `<p class="cal-sum-empty">${S.lang === 'en' ? 'No events on this date.' : 'Tiada acara pada tarikh ini.'}</p>`}`;
+}
+/* Zero-flicker selection sync: toggles .selected in-place when staying in the same month */
+function syncCalendarSelection(iso) {
+  const y = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1;
+  selectedDate = iso;
+  if (view === 'calendar') {
+    if (y !== calCursor.y || m !== calCursor.m) {
+      calCursor = { y, m };
+      renderCalendar();
+    } else {
+      document.querySelectorAll('#monthCalendar .cal-cell.selected').forEach(el => {
+        el.classList.remove('selected');
+        el.setAttribute('aria-pressed', 'false');
+      });
+      const next = document.querySelector(`#monthCalendar .cal-cell[data-date="${iso}"]`);
+      if (next) { next.classList.add('selected'); next.setAttribute('aria-pressed', 'true'); }
+      renderCalSummary();
+    }
+  }
+}
 /* Day view popup: press any date (calendar, mini calendar, event rows, search) */
-let popupDate = null;
+let popupDate = null, popupHistPushed = false;
 async function openDayPopup(iso) {
   const seq = ++dayRenderSeq;
+  const wasHidden = $('dayOverlay').hidden;
   popupDate = iso;
-  selectedDate = iso;
-  calCursor = { y: +iso.slice(0,4), m: +iso.slice(5,7) - 1 };
+  syncCalendarSelection(iso);
   $('dayPopupTitle').textContent = fmtDate(iso, true);
   $('dayPopupBody').innerHTML = `<p class="muted">${t('loading')}</p>`;
   $('dayOverlay').hidden = false;
+  if (wasHidden && !popupHistPushed && history.pushState) {
+    try { history.pushState({ kmDayPopup: true }, ''); popupHistPushed = true; } catch (e) {}
+  }
   const html = await dayDetailHtml(iso, false);
   if (seq !== dayRenderSeq || popupDate !== iso) return;
   $('dayPopupBody').innerHTML = html;
-  if (view === 'calendar') renderCalendar();
 }
-function closeDayPopup() { $('dayOverlay').hidden = true; popupDate = null; }
+function closeDayPopup(fromPopState) {
+  if ($('dayOverlay').hidden && !popupDate) return;
+  $('dayOverlay').hidden = true;
+  popupDate = null;
+  if (!fromPopState && popupHistPushed) {
+    popupHistPushed = false;
+    try { history.back(); } catch (e) {}
+  } else if (fromPopState) {
+    popupHistPushed = false;
+  }
+}
 
 /* ---------- dashboard ---------- */
-function nextOf(pred) {
+function nextOf(pred, futureOnly) {
   const today = todayMYT();
-  return kmAllOfficial().filter(e => e.states.includes(S.state) && e.end >= today && pred(e))
+  return kmAllOfficial().filter(e => e.states.includes(S.state) && (futureOnly ? e.date > today : e.end >= today) && pred(e))
     .sort((a, b) => a.date.localeCompare(b.date))[0] || null;
 }
 function statCard(label, e, extra, page) {
@@ -2905,54 +3996,60 @@ function statCard(label, e, extra, page) {
     <div class="stat-value">–</div>${close}`;
   if (extra) return `${open}${arrow}<div class="stat-label">${label}</div>${extra}${close}`;
   const n = Math.max(0, kmDiffDays(today, e.date));
-  const pill = (e.date < today && today <= e.end) ? t('ongoing') : t('inDays')(n);
+  const isOngoing = e.date <= today && today <= e.end;
+  const pill = isOngoing ? (e.date === today ? t('inDays')(0) : t('ongoing')) : t('inDays')(n);
   return `${open}${arrow}<div class="stat-label">${label}</div>
     <div class="stat-value">${esc(evTitle(e))}</div>
     <div class="stat-sub">${fmtDate(e.date)}${e.end !== e.date ? ' – ' + fmtDate(e.end) : ''}</div>
-    <span class="count-pill">${pill}</span>${close}`;
+    <span class="count-pill${isOngoing ? ' today' : ''}">${pill}</span>${close}`;
 }
 async function renderHome() {
   const today = todayMYT();
-  const { day } = await prayerDay(today);
-  const h = (day && kmHijriFromJakim(day.hijri)) || kmHijri(today);
-  $('heroDate').textContent = fmtDate(today, true);
-  $('heroHijri').textContent = '☪ ' + kmHijriLabel(h, S.lang) + (h && h.official ? '' : ' *');
-  $('heroMeta').textContent = `${stateName(S.state)} · ${t('group')} ${kmState(S.state)[4]} · ${zoneLabel()}`;
-  const todays = kmEventsOn(today, S.state).filter(e => e.type !== 'school');
-  $('heroBadge').textContent = todays.length ? evTitle(todays[0]) : t('today');
-  $('headerSub').textContent = `${fmtDate(today)} · ${kmHijriLabel(h, S.lang)}`;
+  $('headerSub').textContent = '';
   await renderPrayerWidget($('prayerWidget'));
-  const nextHol = nextOf(e => ['federal','state','special','replacement'].includes(e.type));
-  const nextSch = nextOf(e => e.type === 'school' && /Cuti|Break/.test(e.titleMs + e.titleEn));
-  const nextFest = nextOf(e => e.type === 'festival' || e.cat === 'islamic');
-  const schoolToday = kmEventsOn(today, S.state).some(e => e.type === 'school' && /Cuti|Break/.test(e.titleMs + e.titleEn));
+  const nextHol = nextOf(e => ['federal','state','special','replacement'].includes(e.type), true);
+  const nextSch = nextOf(e => e.type === 'school' && /Cuti|Break/.test(e.titleMs + e.titleEn), false);
   const sal = nextSalary();
+  const salDiff = sal ? kmDiffDays(today, sal.date) : 0;
   $('salaryChip').innerHTML = !S.salary.enabled ? '' : (sal
     ? `<button class="salary-chip" data-shortcut="calendar" data-jump-date="${sal.date}">
-        <span class="salary-ico" aria-hidden="true">💰</span>
-        <span class="salary-main"><span class="salary-title">${esc(salaryLabel())}</span>
-        <span class="salary-sub" style="display:block">${fmtDate(sal.date, true)}</span></span>
-        <span class="count-pill">${sal.date === today ? t('salaryToday') : t('inDays')(kmDiffDays(today, sal.date))}</span>
+        <span class="salary-ico" aria-hidden="true">${walletIconSvg(20)}</span>
+        <span class="salary-main">
+          <span class="salary-title-row"><span class="salary-title">${esc(salaryLabel())}</span><span class="cat-chip-inline personal">${t('personal')}</span></span>
+          <span class="salary-sub" style="display:block">${fmtDate(sal.date, true)}</span>
+        </span>
+        <span class="count-pill${salDiff===0?' today':''}">${t('inDays')(Math.max(0, salDiff))}</span>
         <span class="go-arrow">›</span></button>`
-    : `<div class="salary-chip"><span class="salary-ico" aria-hidden="true">💰</span>
-        <span class="salary-main"><span class="salary-title">${esc(salaryLabel())}</span>
-        <span class="salary-sub" style="display:block">${t('salaryNoData')}</span></span></div>`);
+    : `<div class="salary-chip"><span class="salary-ico" aria-hidden="true">${walletIconSvg(20)}</span>
+        <span class="salary-main">
+          <span class="salary-title-row"><span class="salary-title">${esc(salaryLabel())}</span><span class="cat-chip-inline personal">${t('personal')}</span></span>
+          <span class="salary-sub" style="display:block">${t('salaryNoData')}</span>
+        </span></div>`);
   $('dashCards').innerHTML =
     statCard(t('nextHoliday'), nextHol, null, 'holidays') +
-    statCard(t('nextSchool'), nextSch, null, 'school') +
-    statCard(t('nextFestival'), nextFest, null, 'calendar') +
-    statCard(t('schoolToday'), null, `<div class="stat-value">${schoolToday ? '🏖️ ' + t('schoolOff') : '🎒 ' + t('schoolOn')}</div>
-      <div class="stat-sub">${stateName(S.state)} · ${t('group')} ${kmState(S.state)[4]}</div>`, 'school');
-  const now = kmParseISO(today);
-  $('dashMonthTitle').textContent = `${MONTHS[S.lang][now.getUTCMonth()]} ${now.getUTCFullYear()}`;
-  $('dashCalendar').innerHTML = monthGridHtml(now.getUTCFullYear(), now.getUTCMonth(), true);
-  $('legendHome').innerHTML = legendHtml();
-  const upcoming = allEventsBetween(today, kmAddDays(today, 60)).slice(0, 8);
-  $('dashUpcoming').innerHTML = upcoming.length ? upcoming.map(e => eventRow(e)).join('')
-    : `<p class="empty">${t('upcomingEmpty')}</p>`;
+    statCard(t('nextSchool'), nextSch, null, 'holidays');
+  const mt = $('dashMonthTitle');
+  if (mt) {
+    const now = kmParseISO(today);
+    mt.textContent = `${MONTHS[S.lang][now.getUTCMonth()]} ${now.getUTCFullYear()}`;
+    $('dashCalendar').innerHTML = monthGridHtml(now.getUTCFullYear(), now.getUTCMonth(), true);
+    $('legendHome').innerHTML = legendHtml();
+  }
+  const du = $('dashUpcoming');
+  if (du) {
+    const upcoming = allEventsBetween(today, kmAddDays(today, 60)).slice(0, 8);
+    du.innerHTML = upcoming.length ? upcoming.map(e => eventRow(e)).join('')
+      : `<p class="empty">${t('upcomingEmpty')}</p>`;
+  }
 }
 
 /* ---------- other views ---------- */
+let cutiTab = 'umum';
+let cutiYear = Math.min(...KM_META.years);
+(function () {
+  const cy = +todayMYT().slice(0, 4);
+  cutiYear = KM_META.years.includes(cy) ? cy : KM_META.years[0];
+})();
 function renderAgenda() {
   $('agendaChips').innerHTML = chipsHtml();
   const today = todayMYT();
@@ -2968,24 +4065,86 @@ function renderAgenda() {
   $('agendaList').innerHTML = h;
 }
 function renderHolidays() {
-  const y = +$('selHolidayYear').value;
-  $('holidayNote').textContent = t('dataNote')(y, stateName(S.state));
-  const evs = kmExpandHolidays().filter(e => e.states.includes(S.state) && e.date.startsWith(String(y)));
-  $('holidayList').innerHTML = evs.map(e => eventRow(e)).join('');
+  const seg = $('cutiTabSeg');
+  if (seg) {
+    seg.querySelectorAll('[data-cuti-tab]').forEach(b => {
+      const on = b.dataset.cutiTab === cutiTab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on);
+      b.onclick = () => { cutiTab = b.dataset.cutiTab; renderHolidays(); };
+    });
+  }
+  const ySeg = $('cutiYearSeg');
+  if (ySeg) {
+    ySeg.innerHTML = KM_META.years.map(yr =>
+      `<button type="button" data-cuti-year="${yr}" class="${yr===cutiYear?'on':''}" role="tab" aria-selected="${yr===cutiYear}">${yr}</button>`
+    ).join('');
+    ySeg.querySelectorAll('[data-cuti-year]').forEach(b => {
+      b.onclick = () => { cutiYear = +b.dataset.cutiYear; renderHolidays(); };
+    });
+  }
+  $('cutiUmumPanel').hidden = cutiTab !== 'umum';
+  $('cutiSekolahPanel').hidden = cutiTab !== 'sekolah';
+  if (cutiTab === 'umum') {
+    $('holidayNote').textContent = t('dataNote')(cutiYear, stateName(S.state));
+    const evs = kmExpandHolidays().filter(e => e.states.includes(S.state) && e.date.startsWith(String(cutiYear)));
+    let h = '', curMonth = '';
+    for (const e of evs) {
+      const mk = e.date.slice(0, 7);
+      if (mk !== curMonth) { curMonth = mk;
+        h += `<div class="agenda-head">${MONTHS[S.lang][+mk.slice(5,7)-1]} ${mk.slice(0,4)}</div>`; }
+      h += eventRow(e);
+    }
+    $('holidayList').innerHTML = h || `<p class="empty">${t('upcomingEmpty')}</p>`;
+  } else {
+    const g = kmState(S.state)[4];
+    const data = KM_SCHOOL[cutiYear];
+    const evs = kmExpandSchool().filter(e => e.states.includes(S.state) && e.date.startsWith(String(cutiYear)));
+    $('schoolBoxCombined').innerHTML = data ? `
+      <div class="kv"><span>${stateName(S.state)}</span><b>${t('group')} ${g}</b></div>
+      <div class="kv"><span>${t('sessionStart')}</span><b>${fmtDate(data.start[g], true)}</b></div>
+      <div class="kv"><span>${t('lastDay')}</span><b>${fmtDate(data.lastDay[g], true)}</b></div>
+      <p class="muted small">${esc(data.source)} · ${g === 'A'
+        ? (S.lang==='en'?'Group A: Kedah, Kelantan, Terengganu':'Kumpulan A: Kedah, Kelantan, Terengganu')
+        : (S.lang==='en'?'Group B: all other states incl. Johor':'Kumpulan B: negeri lain termasuk Johor')}</p>
+      <h3>${t('breaks')}</h3>${evs.map(e => eventRow(e)).join('')}`
+      : `<p class="empty">${t('upcomingEmpty')}</p>`;
+  }
 }
 function renderSchool() {
-  const y = +$('selSchoolYear').value;
-  const g = kmState(S.state)[4];
-  const data = KM_SCHOOL[y];
-  const evs = kmExpandSchool().filter(e => e.states.includes(S.state) && e.date.startsWith(String(y)));
-  $('schoolBox').innerHTML = `
-    <div class="kv"><span>${stateName(S.state)}</span><b>${t('group')} ${g}</b></div>
-    <div class="kv"><span>${t('sessionStart')}</span><b>${fmtDate(data.start[g], true)}</b></div>
-    <div class="kv"><span>${t('lastDay')}</span><b>${fmtDate(data.lastDay[g], true)}</b></div>
-    <p class="muted small">${esc(data.source)} · ${g === 'A'
-      ? (S.lang==='en'?'Group A: Kedah, Kelantan, Terengganu':'Kumpulan A: Kedah, Kelantan, Terengganu')
-      : (S.lang==='en'?'Group B: all other states incl. Johor':'Kumpulan B: negeri lain termasuk Johor')}</p>
-    <h3>${t('breaks')}</h3>${evs.map(e => eventRow(e)).join('')}`;
+  cutiTab = 'sekolah';
+  go('holidays');
+}
+function renderMore() {
+  const today = todayMYT();
+  const pDay = plGetDay(today);
+  const pTotal = pDay.tasks.length;
+  const pDone = pDay.tasks.filter(x => x.done).length;
+  const tiles = [
+    { id:'prayer', title:t('prayer'), sub:`${S.zone} · JAKIM`, bg:'linear-gradient(135deg,#059669,#10b981)',
+      svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>' },
+    { id:'ramadan', title:t('ramadan'), sub:S.lang==='en'?'Countdown & schedule':'Baki & jadual', bg:'linear-gradient(135deg,#0d9488,#14b8a6)',
+      svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' },
+    { id:'events', title:t('events'), sub:`${personal.length} ${S.lang==='en'?'saved':'tersimpan'}`, bg:'linear-gradient(135deg,#2563eb,#3b82f6)',
+      svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v16l-5-4-5 4z"/></svg>' },
+    { id:'planner', title:t('planner'), sub:`${pDone}/${pTotal} ${t('plDone')}`, bg:'linear-gradient(135deg,#7c3aed,#8b5cf6)',
+      svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 9.5l1.5 1.5 3-3M8.5 15l1.5 1.5 3-3M15 9.5h2M15 15h2"/></svg>' },
+    { id:'widgets', title:t('widgets'), sub:'Android & iOS', bg:'linear-gradient(135deg,#d97706,#f59e0b)',
+      svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/></svg>' },
+    { id:'settings', title:t('settings'), sub:`${stateName(S.state)}`, bg:'linear-gradient(135deg,#475569,#64748b)',
+      svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 4.5V7M12 17v2.5M4.5 12H7M17 12h2.5M6.7 6.7l1.8 1.8M15.5 15.5l1.8 1.8M17.3 6.7l-1.8 1.8M8.5 15.5l-1.8 1.8"/></svg>' }
+  ];
+  $('moreBento').innerHTML = tiles.map(tl => `
+    <button type="button" class="bento-card" ${tl.id==='settings'?'data-open-settings':`data-go="${tl.id}"`}>
+      <span class="bento-ico" style="background:${tl.bg}">${tl.svg}</span>
+      <div>
+        <div class="bento-title">${esc(tl.title)}</div>
+        <div class="bento-sub">${esc(tl.sub)}</div>
+      </div>
+    </button>`).join('');
+  $('moreBento').querySelectorAll('[data-open-settings]').forEach(b => {
+    b.onclick = () => openDrawer('right');
+  });
 }
 async function renderPrayerPage() {
   await renderPrayerWidget($('prayerPage'), true);
@@ -3065,20 +4224,435 @@ function renderEvents() {
     : `<p class="empty">${t('noEvents')}</p>`;
 }
 
+function plGetDay(iso) {
+  if (!plannerData || typeof plannerData !== 'object') plannerData = {};
+  const d = plannerData[iso];
+  if (!d) return { tasks: [], note: '' };
+  return { tasks: Array.isArray(d.tasks) ? d.tasks : [], note: typeof d.note === 'string' ? d.note : '' };
+}
+function plSaveDay(iso, dayObj) {
+  if (!plannerData || typeof plannerData !== 'object') plannerData = {};
+  plannerData[iso] = { tasks: dayObj.tasks || [], note: dayObj.note || '' };
+  store.set('planner', plannerData);
+}
+let plannerTab = 'timeline', plannerSelectedHour = null, plannerSheetOpen = false, plannerShowEarly = false;
+function plPad(n) { return String(n).padStart(2, '0'); }
+function plHourRange(h) { return `${plPad(h)}:00–${plPad((h + 1) % 24)}:00`; }
+function plKindLabel(k) {
+  if (S.lang === 'en') return k === 'event' ? 'Event' : k === 'birthday' ? 'Birthday' : 'Task';
+  return k === 'event' ? 'Acara' : k === 'birthday' ? 'Hari Jadi' : 'Tugas';
+}
+function plCatLabel(c) {
+  return c === 'work' ? t('plWork') : c === 'ibadah' ? t('plIbadah') : t('plPersonal');
+}
+function plPriLabel(p) {
+  return p === 'high' ? t('plHigh') : p === 'low' ? t('plLow') : t('plMedium');
+}
+function plSortTasks(list) {
+  const rank = { high: 0, medium: 1, low: 2 };
+  return list.slice().sort((a, b) => {
+    if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+    if (a.startHour && b.startHour && a.startHour !== b.startHour) return a.startHour.localeCompare(b.startHour);
+    const pa = rank[a.priority] ?? 1, pb = rank[b.priority] ?? 1;
+    if (pa !== pb) return pa - pb;
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  });
+}
+function plMonthName(iso) {
+  const m = +iso.slice(5, 7) - 1;
+  const ms = ['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
+  const en = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return (S.lang === 'en' ? en : ms)[m] || '';
+}
+function plShortDow(iso) {
+  const d = kmDow(iso);
+  const ms = ['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'];
+  const en = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  return (S.lang === 'en' ? en : ms)[d] || '';
+}
+function plOpenSheet(hour, editId) {
+  plannerSelectedHour = hour != null ? hour : 9;
+  plannerEditId = editId || null;
+  plannerSheetOpen = true;
+  renderPlanner();
+  const inp = $('plSheetTitle');
+  if (inp) setTimeout(() => inp.focus(), 60);
+}
+function plCloseSheet() {
+  plannerSheetOpen = false;
+  plannerEditId = null;
+  renderPlanner();
+}
+function renderPlanner() {
+  const root = $('plannerRoot');
+  if (!root) return;
+  const iso = plannerDate || todayMYT();
+  const today = todayMYT();
+  const dayObj = plGetDay(iso);
+  const allTasks = plSortTasks(dayObj.tasks);
+  const total = allTasks.length;
+  const completed = allTasks.filter(x => x.done).length;
+  const filtered = plannerFilter === 'all' ? allTasks : allTasks.filter(x => x.category === plannerFilter);
+  const hijri = kmHijri(iso);
+  const allDayEvents = kmEventsOn(iso, S.state).filter(e => ['federal','state','special','replacement','school'].includes(e.type));
+  const editing = plannerEditId ? dayObj.tasks.find(x => x.id === plannerEditId) : null;
+  const selHour = editing && editing.startHour ? +editing.startHour.slice(0, 2) : (plannerSelectedHour != null ? plannerSelectedHour : 9);
+  const defStart = editing && editing.startHour ? editing.startHour : `${plPad(selHour)}:00`;
+  const defEnd = editing && editing.endHour ? editing.endHour : `${plPad((selHour + 1) % 24)}:00`;
+  const defKind = editing && editing.kind ? editing.kind : 'event';
+  const defCat = editing && editing.category ? editing.category : 'work';
+  const defPri = editing && editing.priority ? editing.priority : 'medium';
+  const dayNum = +iso.slice(8, 10);
+  const nowMYT = kmNowMYT();
+  const nowHour = nowMYT.hour != null ? nowMYT.hour : -1;
+
+  const pKey = `${S.zone}|${+iso.slice(0,4)}-${+iso.slice(5,7)-1}`;
+  const pRec = prayerMem[pKey] || store.get(`prayer_${S.zone}_${iso.slice(0,7)}`, null);
+  const pDay = pRec && pRec.days ? pRec.days[iso] : null;
+  const prayerClockSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
+  const prayerMarkers = [];
+  if (pDay) {
+    [['fajr','Subuh'],['dhuhr','Zohor'],['asr','Asar'],['maghrib','Maghrib'],['isha','Isyak']].forEach(([k, nm]) => {
+      if (pDay[k] && /^\d{2}:\d{2}/.test(pDay[k])) {
+        prayerMarkers.push({ h: +pDay[k].slice(0, 2), time: pDay[k].slice(0, 5), label: nm });
+      }
+    });
+  }
+  const hasEarlyTask = allTasks.some(tk => tk.startHour && +tk.startHour.slice(0, 2) <= 5);
+  const showEarly = plannerShowEarly || hasEarlyTask;
+  const chevSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${showEarly?'M18 15l-6-6-6 6':'M6 9l6 6 6-6'}"/></svg>`;
+  const collapseBtnHtml = `<button type="button" class="pl-collapse-btn" id="plToggleEarly"><span>${showEarly ? (S.lang==='en'?'Hide 00:00 – 05:00':'Sembunyi 00:00 – 05:00') : (S.lang==='en'?'Early hours (00:00 – 05:00)':'Awal pagi (00:00 – 05:00)')}</span>${chevSvg}</button>`;
+
+  const timelineHtml = collapseBtnHtml + Array.from({ length: 24 }, (_, h) => {
+    if (!showEarly && h <= 5) return '';
+    const hh = plPad(h);
+    const slotItems = allTasks.filter(tk => {
+      if (!tk.startHour) return false;
+      return +tk.startHour.slice(0, 2) === h;
+    });
+    const pHere = prayerMarkers.filter(pm => pm.h === h);
+    const isSel = plannerSelectedHour === h && plannerSheetOpen && !editing;
+    return `
+      ${iso === today && h === nowHour ? '<div class="pl-now-line" id="plNowLine"></div>' : ''}
+      <div class="pl-tl-row" data-pl-hour-row="${h}">
+        <div class="pl-tl-hour">${h === 0 ? '' : `${hh}:00`}</div>
+        <div class="pl-tl-slot ${isSel ? 'selected-slot' : ''}" data-pl-slot="${h}" role="button" tabindex="0" aria-label="${hh}:00">
+          ${pHere.map(pm => `<div class="pl-prayer-marker">${prayerClockSvg}<span>${pm.label} · ${pm.time}</span></div>`).join('')}
+          ${slotItems.map(tk => `
+            <div class="pl-ev-block kind-${esc(tk.kind || 'task')} cat-${esc(tk.category)} ${tk.done ? 'done' : ''}" data-pl-open-edit="${esc(tk.id)}">
+              <input type="checkbox" class="pl-ev-check" data-pl-toggle="${esc(tk.id)}" ${tk.done ? 'checked' : ''} aria-label="${esc(tk.title)}">
+              <span class="pl-ev-title">${esc(tk.title)}</span>
+              <span class="pl-ev-time">${esc(tk.startHour)}${tk.endHour ? `–${esc(tk.endHour)}` : ''}</span>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }).join('');
+
+  const checklistHtml = `
+    <div style="padding:12px 14px">
+      <div class="chips" style="padding-bottom:8px">
+        ${['all','work','personal','ibadah'].map(f => {
+          const lbl = f === 'all' ? t('plAll') : plCatLabel(f);
+          return `<button type="button" class="chip ${plannerFilter === f ? 'on' : ''}" data-pl-filter="${f}">${lbl}</button>`;
+        }).join('')}
+      </div>
+      <div class="pl-list">
+        ${filtered.length ? filtered.map(tk => `
+          <div class="pl-item ${tk.done ? 'done' : ''}">
+            <input type="checkbox" class="pl-check" data-pl-toggle="${esc(tk.id)}" ${tk.done ? 'checked' : ''} aria-label="${esc(tk.title)}">
+            <div class="pl-body">
+              <div class="pl-title">${esc(tk.title)}</div>
+              <div class="pl-tags">
+                ${tk.startHour ? `<span class="pl-tag" style="background:var(--card);border-color:var(--line)">${esc(tk.startHour)}${tk.endHour ? `–${esc(tk.endHour)}` : ''}</span>` : ''}
+                <span class="pl-tag pl-cat-${esc(tk.category)}">${esc(plCatLabel(tk.category))}</span>
+                <span class="pl-tag pl-pri-${esc(tk.priority)}">${esc(plPriLabel(tk.priority))}</span>
+              </div>
+            </div>
+            <div class="pl-actions">
+              <button type="button" class="icon-btn" data-pl-open-edit="${esc(tk.id)}" aria-label="${esc(t('edit'))}">✎</button>
+              <button type="button" class="icon-btn" data-pl-del="${esc(tk.id)}" aria-label="Delete">✕</button>
+            </div>
+          </div>`).join('')
+        : `<p class="empty">${total ? t('plEmptyFilter') : t('plEmpty')}</p>`}
+      </div>
+    </div>`;
+
+  const noteHtml = `
+    <div style="padding:12px 14px">
+      <div class="card-head" style="margin-bottom:8px">
+        <h2 style="font-size:1rem">${t('plNoteTitle')}</h2>
+        <span class="pl-save-status" id="plNoteStatus" hidden>✓ ${t('plSaved')}</span>
+      </div>
+      <textarea class="pl-note-box" id="plNote" maxlength="1000" placeholder="${esc(t('plNotePh'))}">${esc(dayObj.note)}</textarea>
+    </div>`;
+
+  const sheetHtml = plannerSheetOpen ? `
+    <div class="pl-sheet-backdrop" id="plSheetBackdrop">
+      <form class="pl-sheet" id="plSheetForm">
+        <div class="pl-sheet-handle"></div>
+        <div class="pl-sheet-head">
+          <button type="button" class="pl-sheet-close" id="plSheetClose" aria-label="Close">✕</button>
+          ${editing ? `<button type="button" class="btn btn-danger btn-sm" id="plSheetDel">${S.lang === 'en' ? 'Delete' : 'Padam'}</button>` : '<span></span>'}
+          <button type="submit" class="pl-sheet-save">${S.lang === 'en' ? 'Save' : 'Simpan'}</button>
+        </div>
+        <input type="text" class="pl-sheet-title" id="plSheetTitle" maxlength="120"
+          placeholder="${S.lang === 'en' ? 'Add title' : 'Tambah tajuk'}" value="${editing ? esc(editing.title) : ''}" required>
+        <div class="pl-sheet-meta">
+          <span>${iso === today ? (S.lang === 'en' ? 'Today' : 'Hari ini') : esc(fmtDate(iso))}</span>
+          <span>•</span>
+          <span id="plSheetRangeLabel">${esc(defStart)}–${esc(defEnd)}</span>
+        </div>
+        <div class="pl-kind-pills">
+          ${['event','task','birthday'].map(k => `
+            <button type="button" class="pl-kind-pill ${defKind === k ? 'on' : ''}" data-pl-kind="${k}">${plKindLabel(k)}</button>`).join('')}
+        </div>
+        <input type="hidden" id="plSheetKind" value="${esc(defKind)}">
+        <div class="pl-sheet-grid">
+          <label class="pl-sheet-field">${S.lang === 'en' ? 'Start' : 'Mula'}
+            <input type="time" id="plSheetStart" value="${esc(defStart)}">
+          </label>
+          <label class="pl-sheet-field">${S.lang === 'en' ? 'End' : 'Tamat'}
+            <input type="time" id="plSheetEnd" value="${esc(defEnd)}">
+          </label>
+          <label class="pl-sheet-field">${S.lang === 'en' ? 'Category' : 'Kategori'}
+            <select id="plSheetCat">
+              <option value="work" ${defCat === 'work' ? 'selected' : ''}>${t('plWork')}</option>
+              <option value="personal" ${defCat === 'personal' ? 'selected' : ''}>${t('plPersonal')}</option>
+              <option value="ibadah" ${defCat === 'ibadah' ? 'selected' : ''}>${t('plIbadah')}</option>
+            </select>
+          </label>
+          <label class="pl-sheet-field">${S.lang === 'en' ? 'Priority' : 'Keutamaan'}
+            <select id="plSheetPri">
+              <option value="high" ${defPri === 'high' ? 'selected' : ''}>${t('plHigh')}</option>
+              <option value="medium" ${defPri === 'medium' ? 'selected' : ''}>${t('plMedium')}</option>
+              <option value="low" ${defPri === 'low' ? 'selected' : ''}>${t('plLow')}</option>
+            </select>
+          </label>
+        </div>
+      </form>
+    </div>` : '';
+
+  root.innerHTML = `
+    <div class="pl-shell">
+      <div class="pl-topbar">
+        <button type="button" class="icon-btn" id="plPrev" aria-label="Previous day" style="background:transparent;color:var(--ink)">‹</button>
+        <div class="pl-month-title">
+          <label style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">
+            <span>${esc(plMonthName(iso))} ▾</span>
+            <input type="date" id="plDateInput" value="${esc(iso)}" aria-label="Date" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none">
+          </label>
+        </div>
+        <div class="pl-top-actions">
+          <button type="button" class="pl-day-badge-btn" id="plTodayBtn" title="${t('plToday')}">${+today.slice(8, 10)}</button>
+          <button type="button" class="icon-btn" id="plAddBtn" aria-label="${t('plAdd')}" style="background:transparent;color:var(--ink)">＋</button>
+          <button type="button" class="icon-btn" id="plNext" aria-label="Next day" style="background:transparent;color:var(--ink)">›</button>
+        </div>
+      </div>
+
+      <div class="pl-allday-row">
+        <div class="pl-day-col">
+          <span class="pl-dow">${esc(plShortDow(iso))}</span>
+          <span class="pl-day-num">${dayNum}</span>
+        </div>
+        <div class="pl-allday-pills">
+          ${allDayEvents.map(e => {
+            const cls = e.type === 'federal' ? 'federal' : e.type === 'school' ? 'school' : '';
+            const label = S.lang === 'en' ? e.titleEn : e.titleMs;
+            const suf = e.type === 'state' ? (S.lang === 'en' ? ' (regional holiday)' : ' (cuti negeri)') : '';
+            return `<span class="pl-hol-pill ${cls}">${esc(label + suf)}</span>`;
+          }).join('')}
+          <span class="pl-hijri-sub">${esc(kmHijriLabel(hijri, S.lang))} · ${completed}/${total} ${t('plDone')}</span>
+        </div>
+      </div>
+
+      <div class="pl-subtabs">
+        <button type="button" class="chip ${plannerTab === 'timeline' ? 'on' : ''}" data-pl-tab="timeline">${S.lang === 'en' ? 'Timeline' : 'Jadual Jam'}</button>
+        <button type="button" class="chip ${plannerTab === 'checklist' ? 'on' : ''}" data-pl-tab="checklist">${S.lang === 'en' ? 'Checklist' : 'Senarai'} (${total})</button>
+        <button type="button" class="chip ${plannerTab === 'notes' ? 'on' : ''}" data-pl-tab="notes">${S.lang === 'en' ? 'Notes' : 'Nota'}</button>
+      </div>
+
+      ${plannerTab === 'timeline' ? `<div class="pl-tl-wrap" id="plTlWrap">${timelineHtml}</div>` : plannerTab === 'checklist' ? checklistHtml : noteHtml}
+    </div>
+    ${sheetHtml}`;
+
+  $('plPrev').onclick = () => { plannerSheetOpen = false; plannerEditId = null; plannerDate = kmAddDays(iso, -1); renderPlanner(); };
+  $('plNext').onclick = () => { plannerSheetOpen = false; plannerEditId = null; plannerDate = kmAddDays(iso, 1); renderPlanner(); };
+  $('plTodayBtn').onclick = () => { plannerSheetOpen = false; plannerEditId = null; plannerDate = todayMYT(); renderPlanner(); };
+  $('plAddBtn').onclick = () => plOpenSheet(nowHour >= 0 ? nowHour : 9, null);
+  $('plDateInput').onchange = e => { if (e.target.value) { plannerSheetOpen = false; plannerEditId = null; plannerDate = e.target.value; renderPlanner(); } };
+  if ($('plToggleEarly')) $('plToggleEarly').onclick = () => { plannerShowEarly = !plannerShowEarly; renderPlanner(); };
+  if (plannerTab === 'timeline' && !plannerSheetOpen) {
+    setTimeout(() => {
+      const wrap = $('plTlWrap');
+      const target = wrap && (wrap.querySelector('#plNowLine') || wrap.querySelector(`[data-pl-hour-row="${Math.max(6, nowHour - 1)}"]`));
+      if (wrap && target) wrap.scrollTop = Math.max(0, target.offsetTop - 40);
+    }, 30);
+  }
+
+  root.querySelectorAll('[data-pl-tab]').forEach(btn => {
+    btn.onclick = () => { plannerTab = btn.dataset.plTab; renderPlanner(); };
+  });
+  root.querySelectorAll('[data-pl-slot]').forEach(slot => {
+    slot.onclick = e => {
+      if (e.target.closest('[data-pl-open-edit]') || e.target.closest('[data-pl-toggle]')) return;
+      plOpenSheet(+slot.dataset.plSlot, null);
+    };
+  });
+  root.querySelectorAll('[data-pl-open-edit]').forEach(el => {
+    el.onclick = e => {
+      if (e.target.closest('[data-pl-toggle]')) return;
+      e.stopPropagation();
+      const id = el.dataset.plOpenEdit;
+      const found = plGetDay(iso).tasks.find(x => x.id === id);
+      const hr = found && found.startHour ? +found.startHour.slice(0, 2) : 9;
+      plOpenSheet(hr, id);
+    };
+  });
+  root.querySelectorAll('[data-pl-filter]').forEach(btn => {
+    btn.onclick = () => { plannerFilter = btn.dataset.plFilter; renderPlanner(); };
+  });
+  root.querySelectorAll('[data-pl-toggle]').forEach(cb => {
+    cb.onchange = e => {
+      e.stopPropagation();
+      const id = cb.dataset.plToggle;
+      const cur = plGetDay(iso);
+      cur.tasks = cur.tasks.map(x => x.id === id ? { ...x, done: cb.checked } : x);
+      plSaveDay(iso, cur);
+      renderPlanner();
+    };
+  });
+  root.querySelectorAll('[data-pl-del]').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.plDel;
+      const cur = plGetDay(iso);
+      cur.tasks = cur.tasks.filter(x => x.id !== id);
+      plSaveDay(iso, cur);
+      toast(t('plDeleted'));
+      renderPlanner();
+    };
+  });
+  if ($('plNote')) {
+    $('plNote').oninput = e => {
+      const val = e.target.value;
+      clearTimeout(plannerNoteTimer);
+      plannerNoteTimer = setTimeout(() => {
+        const cur = plGetDay(iso);
+        cur.note = val;
+        plSaveDay(iso, cur);
+        const st = $('plNoteStatus');
+        if (st) { st.hidden = false; setTimeout(() => { if (st) st.hidden = true; }, 1600); }
+      }, 350);
+    };
+  }
+  if (plannerSheetOpen) {
+    $('plSheetClose').onclick = plCloseSheet;
+    $('plSheetBackdrop').onclick = e => { if (e.target.id === 'plSheetBackdrop') plCloseSheet(); };
+    if ($('plSheetDel')) {
+      $('plSheetDel').onclick = () => {
+        const cur = plGetDay(iso);
+        cur.tasks = cur.tasks.filter(x => x.id !== plannerEditId);
+        plSaveDay(iso, cur);
+        plannerSheetOpen = false;
+        plannerEditId = null;
+        toast(t('plDeleted'));
+        renderPlanner();
+      };
+    }
+    root.querySelectorAll('[data-pl-kind]').forEach(btn => {
+      btn.onclick = () => {
+        $('plSheetKind').value = btn.dataset.plKind;
+        root.querySelectorAll('[data-pl-kind]').forEach(b => b.classList.toggle('on', b === btn));
+      };
+    });
+    const updRange = () => {
+      const rl = $('plSheetRangeLabel');
+      if (rl) rl.textContent = `${$('plSheetStart').value || '09:00'}–${$('plSheetEnd').value || '10:00'}`;
+    };
+    $('plSheetStart').onchange = updRange;
+    $('plSheetEnd').onchange = updRange;
+    $('plSheetForm').onsubmit = e => {
+      e.preventDefault();
+      const title = ($('plSheetTitle').value || '').trim();
+      if (!title) { toast(t('plNeedTitle')); return; }
+      const kind = $('plSheetKind').value || 'event';
+      const startHour = $('plSheetStart').value || '09:00';
+      const endHour = $('plSheetEnd').value || '10:00';
+      const cat = $('plSheetCat').value;
+      const pri = $('plSheetPri').value;
+      const cur = plGetDay(iso);
+      if (plannerEditId) {
+        cur.tasks = cur.tasks.map(x => x.id === plannerEditId
+          ? { ...x, title, kind, startHour, endHour, category: cat, priority: pri } : x);
+        toast(t('plUpdated'));
+      } else {
+        cur.tasks.push({
+          id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          title, kind, startHour, endHour, category: cat, priority: pri, done: false, createdAt: Date.now()
+        });
+        toast(t('plAdded'));
+      }
+      plSaveDay(iso, cur);
+      plannerSheetOpen = false;
+      plannerEditId = null;
+      renderPlanner();
+    };
+  }
+}
+
 /* ---------- navigation / drawers ---------- */
 const NAV = [['home','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>'],['calendar','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="15" rx="2"/><path d="M4 11h16M8 4v4M16 4v4"/></svg>'],['agenda','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="5" cy="6" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="18" r="1" fill="currentColor"/></svg>'],['holidays','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4"/><path d="M6 5h11l-2.5 3.5L17 12H6"/></svg>'],['school','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h13v18H6z"/><path d="M6 3v18M10 7h6"/></svg>'],
-  ['prayer','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>'],['ramadan','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="M8.5 6h7l1.7 4v7l-1.7 4h-7L6.8 17V10z"/><path d="M12 10v7M9.5 21h5"/></svg>'],['events','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>'],['widgets','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/></svg>']];
+  ['prayer','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>'],['ramadan','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="M8.5 6h7l1.7 4v7l-1.7 4h-7L6.8 17V10z"/><path d="M12 10v7M9.5 21h5"/></svg>'],['events','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>'],['planner','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 9.5l1.5 1.5 3-3M8.5 15l1.5 1.5 3-3M15 9.5h2M15 15h2"/></svg>'],['widgets','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/></svg>'],['more','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>']];
 function renderNav() {
   $('navList').innerHTML = NAV.map(([v, icon]) =>
     `<button class="nav-item ${view===v?'on':''}" data-go="${v}" ${view===v?'aria-current="page"':''}><span class="ni">${icon}</span>${t(v)}</button>`).join('');
-  const inMore = ['prayer','ramadan','events','widgets'].includes(view);
-  $('bottomNav').innerHTML = NAV.slice(0, 5).map(([v, icon]) =>
-    `<button class="${view===v?'on':''}" data-go="${v}" ${view===v?'aria-current="page"':''}><span class="ni">${icon}</span><span class="nav-label">${t(v)}</span></button>`).join('') +
-    `<button data-open-left class="${inMore?'on':''}" ${inMore?'aria-current="page"':''} aria-haspopup="true"><span class="ni"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='4' y='4' width='7' height='7' rx='1.5'/><rect x='13' y='4' width='7' height='7' rx='1.5'/><rect x='4' y='13' width='7' height='7' rx='1.5'/><rect x='13' y='13' width='7' height='7' rx='1.5'/></svg></span><span class="nav-label">${t('more')}</span></button>`;
+  const inMore = ['more','prayer','ramadan','events','planner','widgets'].includes(view);
+  const inCuti = ['holidays','school'].includes(view);
+  const labelOf = v => v === 'holidays' ? (S.lang==='en'?'Holidays':'Cuti') : v === 'home' ? (S.lang==='en'?'Home':'Utama') : t(v);
+  const tabs5 = [NAV[0], NAV[1], NAV[2], NAV[3]];
+  $('bottomNav').innerHTML = tabs5.map(([v, icon]) => {
+    const on = v === 'holidays' ? inCuti : view === v;
+    return `<button class="${on?'on':''}" data-go="${v}" ${on?'aria-current="page"':''}><span class="ni">${icon}</span><span class="nav-label">${labelOf(v)}</span></button>`;
+  }).join('') +
+    `<button data-go="more" class="${inMore?'on':''}" ${inMore?'aria-current="page"':''}><span class="ni"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='4' y='4' width='7' height='7' rx='1.5'/><rect x='13' y='4' width='7' height='7' rx='1.5'/><rect x='4' y='13' width='7' height='7' rx='1.5'/><rect x='13' y='13' width='7' height='7' rx='1.5'/></svg></span><span class="nav-label">${t('more')}</span></button>`;
   $('drawerStateLabel').textContent = `${stateName(S.state)} · ${zoneLabel()}`;
   $('drawerFoot').textContent = `${KM_META.app} v${KM_META.version} · ${t('updated')} ${KM_META.dataUpdated}`;
 }
-const wgState = { mode: 'auto', size: (typeof window !== 'undefined' && window.innerWidth < 640 ? 'compact' : 'wide'), wall: 'night', seq: 0, bound: false };
+const wgState = { mode: 'auto', size: (typeof window !== 'undefined' && window.innerWidth < 640 ? 'compact' : 'wide'), wall: 'night', seq: 0, bound: false, nativeLoaded: false };
+function wgToNativeMode(m) { return m === 'light' ? 'cerah' : m === 'dark' ? 'gelap' : 'auto'; }
+function wgFromNativeMode(m) { return m === 'cerah' || m === 'light' ? 'light' : (m === 'gelap' || m === 'dark' ? 'dark' : 'auto'); }
+function wgNativePlugin() {
+  return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
+}
+function wgSyncGlassModeToNative(uiMode) {
+  const nativeMode = wgToNativeMode(uiMode);
+  try {
+    if (window.AndroidGlass && typeof window.AndroidGlass.setGlassMode === 'function') {
+      window.AndroidGlass.setGlassMode(nativeMode);
+      return true;
+    }
+    const cap = wgNativePlugin();
+    if (cap && typeof cap.setGlassMode === 'function') {
+      cap.setGlassMode({ mode: nativeMode }).catch(() => {});
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+async function wgLoadNativeGlassMode() {
+  if (wgState.nativeLoaded) return;
+  wgState.nativeLoaded = true;
+  try {
+    if (window.AndroidGlass && typeof window.AndroidGlass.getGlassMode === 'function') {
+      wgState.mode = wgFromNativeMode(window.AndroidGlass.getGlassMode());
+      return;
+    }
+    const cap = wgNativePlugin();
+    if (cap && typeof cap.getGlassMode === 'function') {
+      const res = await cap.getGlassMode();
+      if (res && res.mode) wgState.mode = wgFromNativeMode(res.mode);
+    }
+  } catch (e) {}
+}
 function wgCatColor(c) {
   return ({ federal:'#ff5a5a', state:'#ff9f2e', school:'#ffc94d',
             islamic:'#2ecc71', cultural:'#b388ff', personal:'#4da3ff' })[c] || '#4da3ff';
@@ -3087,6 +4661,23 @@ function wgIsDark() {
   if (wgState.mode === 'dark') return true;
   if (wgState.mode === 'light') return false;
   return wgState.wall !== 'sky';
+}
+const WG_APK_DOWNLOAD_URL = 'https://github.com/aminjerr/kalendar-malaysia-widgets/releases/download/android-v1.0.0/MYKALENDAR-android-v1.0.0-widget.apk';
+function openCompanionWidgetSettings() {
+  const fallbackDelayMs = 1300;
+  let leftPage = false;
+  const onHide = () => { if (document.hidden) leftPage = true; };
+  document.addEventListener('visibilitychange', onHide, { once: true });
+  window.location.href = 'kalendarwidget://settings';
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', onHide);
+    if (!leftPage && !document.hidden) {
+      toast(S.lang === 'en'
+        ? 'Widget app not detected. Opening APK download…'
+        : 'App widget belum dipasang. Membuka pautan muat turun APK…');
+      window.location.href = WG_APK_DOWNLOAD_URL;
+    }
+  }, fallbackDelayMs);
 }
 function bindWidgetPreviewControls() {
   if (wgState.bound) return;
@@ -3097,6 +4688,10 @@ function bindWidgetPreviewControls() {
       renderWidgets();
     });
   });
+  const openBtn = $('btnOpenWidgetSettings');
+  if (openBtn) {
+    openBtn.addEventListener('click', openCompanionWidgetSettings);
+  }
   document.querySelectorAll('[data-wg-size]').forEach(btn => {
     btn.addEventListener('click', () => {
       wgState.size = btn.dataset.wgSize;
@@ -3116,6 +4711,7 @@ function bindWidgetPreviewControls() {
 }
 async function renderWidgets() {
   bindWidgetPreviewControls();
+  await wgLoadNativeGlassMode();
   const stage = $('wgStage'), grid = $('wgGrid');
   if (!stage || !grid) return;
   const seq = ++wgState.seq;
@@ -3309,32 +4905,11 @@ async function renderWidgets() {
     tickCountdown();
   }
 }
-function setHomeTab(tab) {
-  document.querySelectorAll('[data-home-tab]').forEach(b => {
-    const on = b.dataset.homeTab === tab;
-    b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
-  });
-  document.querySelectorAll('[data-home-panel]').forEach(p => {
-    p.hidden = p.dataset.homePanel !== tab;
-    if (!p.hidden) p.scrollTop = 0;
-  });
+function setHomeTab() {
+  /* Home tabs removed: Kalendar & Akan Datang duplicated bottom nav tabs */
 }
-function setCalTab(tab) {
-  document.querySelectorAll('[data-cal-tab]').forEach(b => {
-    const on = b.dataset.calTab === tab;
-    b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
-  });
-  const wide = window.matchMedia && window.matchMedia('(min-width:960px)').matches;
-  const mainCard = $('calMainCard'), detailCard = $('dayDetailCard');
-  if (mainCard && detailCard) {
-    if (wide) {
-      mainCard.hidden = false; detailCard.hidden = false;
-    } else {
-      mainCard.hidden = tab !== 'grid';
-      detailCard.hidden = tab !== 'detail';
-      if (!detailCard.hidden) detailCard.scrollTop = 0;
-    }
-  }
+function setCalTab() {
+  /* CalTabs removed: month grid + inline summary card are always shown together */
 }
 function setPrayerTab(tab) {
   document.querySelectorAll('[data-prayer-tab]').forEach(b => {
@@ -3360,10 +4935,12 @@ function go(v, keepDrawer) {
     sec.hidden = name !== v;
     if (!sec.hidden) sec.scrollTop = 0;
   }
+  const mEl = $('appMain') || document.querySelector('main');
+  if (mEl) mEl.scrollTop = 0;
   renderNav(); if (!keepDrawer) closeDrawers();
   ({ home: renderHome, calendar: renderCalendar, agenda: renderAgenda, holidays: renderHolidays,
      school: renderSchool, prayer: renderPrayerPage, ramadan: renderRamadan, events: renderEvents,
-     widgets: renderWidgets })[v]();
+     planner: renderPlanner, widgets: renderWidgets, more: renderMore })[v]();
 }
 
 /* ---------- swipe left/right page navigation ----------
@@ -3440,10 +5017,10 @@ function setupSwipeNavigation() {
     g.dx = e.clientX - g.x; g.dy = e.clientY - g.y;
     if (!g.locked) {
       if (Math.abs(g.dx) < 12 && Math.abs(g.dy) < 12) return;
-      if (Math.abs(g.dx) < Math.abs(g.dy) * 1.35) { g = null; return; } /* vertical scroll */
+      if (Math.abs(g.dx) < Math.abs(g.dy) * 1.5) { g = null; return; } /* vertical scroll */
       g.locked = true;
     }
-    if (e.cancelable) e.preventDefault();
+    if (Math.abs(g.dx) > Math.abs(g.dy) * 1.5 && e.cancelable) e.preventDefault();
     if (g.mode === 'day') {
       const card = document.querySelector('#dayOverlay .overlay-card');
       if (card) card.style.transform = `translateX(${g.dx * 0.22}px)`;
@@ -3829,6 +5406,18 @@ function init() {
       if (page === 'calendar' && jump) openDayPopup(jump);
       return;
     }
+    const calDet = e.target.closest('[data-cal-detail]');
+    if (calDet) { openDayPopup(calDet.dataset.calDetail); return; }
+    const calPl = e.target.closest('[data-cal-planner]');
+    if (calPl) {
+      plannerDate = calPl.dataset.calPlanner;
+      plannerSheetOpen = false;
+      plannerEditId = null;
+      go('planner');
+      return;
+    }
+    const sumCard = e.target.closest('#calSummaryCard');
+    if (sumCard && !e.target.closest('button')) { openDayPopup(selectedDate); return; }
     const cell = e.target.closest('[data-date]');
     if (cell && !e.target.closest('[data-edit-event]')) {
       $('searchOverlay').hidden = true;
@@ -3856,8 +5445,14 @@ function init() {
     const editBtn = e.target.closest('[data-edit-event]');
     if (editBtn) { openEventForm(personal.find(p => p.id === editBtn.dataset.editEvent)); return; }
   });
-  $('btnPrevMonth').onclick = () => { calCursor.m--; if (calCursor.m < 0) { calCursor.m = 11; calCursor.y--; } renderCalendar(); };
-  $('btnNextMonth').onclick = () => { calCursor.m++; if (calCursor.m > 11) { calCursor.m = 0; calCursor.y++; } renderCalendar(); };
+  const syncMonthSelectedDate = () => {
+    const today = todayMYT();
+    const curPrefix = `${calCursor.y}-${String(calCursor.m + 1).padStart(2, '0')}`;
+    if (selectedDate && selectedDate.startsWith(curPrefix)) return;
+    selectedDate = today.startsWith(curPrefix) ? today : `${curPrefix}-01`;
+  };
+  $('btnPrevMonth').onclick = () => { calCursor.m--; if (calCursor.m < 0) { calCursor.m = 11; calCursor.y--; } syncMonthSelectedDate(); renderCalendar(); };
+  $('btnNextMonth').onclick = () => { calCursor.m++; if (calCursor.m > 11) { calCursor.m = 0; calCursor.y++; } syncMonthSelectedDate(); renderCalendar(); };
   $('btnToday').onclick = () => { selectedDate = todayMYT();
     calCursor = { y: +selectedDate.slice(0,4), m: +selectedDate.slice(5,7) - 1 }; renderCalendar(); };
   document.querySelectorAll('#calModeSeg button').forEach(b => b.onclick = () => {
@@ -3934,24 +5529,27 @@ function init() {
   $('btnDayNext').onclick = () => popupDate && openDayPopup(kmAddDays(popupDate, 1));
   $('btnDayOpenCal').onclick = () => { const d = popupDate || selectedDate; closeDayPopup();
     selectedDate = d; calCursor = { y: +d.slice(0,4), m: +d.slice(5,7) - 1 };
-    go('calendar');
-    setCalTab('detail'); };
+    go('calendar'); };
   /* Internal panel tab switching & anti-copy guard (keeps form inputs editable) */
   document.querySelectorAll('[data-home-tab]').forEach(b => b.addEventListener('click', () => setHomeTab(b.dataset.homeTab)));
-  document.querySelectorAll('[data-cal-tab]').forEach(b => b.addEventListener('click', () => setCalTab(b.dataset.calTab)));
   document.querySelectorAll('[data-prayer-tab]').forEach(b => b.addEventListener('click', () => setPrayerTab(b.dataset.prayerTab)));
-  window.addEventListener('resize', () => {
-    const activeCal = document.querySelector('[data-cal-tab].on');
-    setCalTab(activeCal ? activeCal.dataset.calTab : 'grid');
-  });
   const isEditable = el => !!(el && el.closest && el.closest('input,textarea,select,[contenteditable="true"]'));
   document.addEventListener('copy', e => { if (!isEditable(e.target)) e.preventDefault(); });
   document.addEventListener('selectstart', e => { if (!isEditable(e.target)) e.preventDefault(); });
   document.addEventListener('contextmenu', e => { if (!isEditable(e.target)) e.preventDefault(); });
   setHomeTab('overview');
-  setCalTab('grid');
   setPrayerTab('today');
   $('btnDayAddEvent').onclick = () => { const d = popupDate || selectedDate; closeDayPopup(); openEventForm(null, d); };
+  const plBtn = $('btnDayPlanner');
+  if (plBtn) plBtn.onclick = () => {
+    const d = popupDate || selectedDate;
+    closeDayPopup();
+    plannerDate = d; plannerSheetOpen = false; plannerEditId = null;
+    go('planner');
+  };
+  window.addEventListener('popstate', () => {
+    if (!$('dayOverlay').hidden) closeDayPopup(true);
+  });
   document.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches &&
         e.target.matches('[data-shortcut][role="button"]')) {

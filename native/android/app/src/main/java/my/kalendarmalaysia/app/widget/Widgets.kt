@@ -75,27 +75,15 @@ private data class WidgetPalette(
     val prayerHighlightRes: Int
 )
 
-private fun resolveDark(context: Context, themePref: String?): Boolean {
-    return when (themePref) {
-        "dark" -> true
-        "light" -> false
-        else -> {
-            val mode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            mode == Configuration.UI_MODE_NIGHT_YES
-        }
-    }
-}
-
-private fun paletteFor(context: Context, themePref: String?, prayer: Boolean): WidgetPalette {
-    val dark = resolveDark(context, themePref)
+private fun paletteFor(context: Context, isDark: Boolean, prayer: Boolean): WidgetPalette {
     return if (prayer) {
-        if (dark) {
+        if (isDark) {
             WidgetPalette(
                 isDark = true,
                 bgRes = R.drawable.widget_bg_green,
                 primary = KMColors.White,
                 accent = KMColors.Gold,
-                muted = Color(0xFFD9F5E5),
+                muted = Color(0xFFDFF7E9),
                 todayBgRes = R.drawable.widget_glass_today_dark,
                 prayerHighlightRes = R.drawable.widget_glass_pill_dark
             )
@@ -103,21 +91,21 @@ private fun paletteFor(context: Context, themePref: String?, prayer: Boolean): W
             WidgetPalette(
                 isDark = false,
                 bgRes = R.drawable.widget_bg_green_light,
-                primary = Color(0xFF0A2E1E),
-                accent = Color(0xFF0B6B3F),
-                muted = Color(0xFF215A3E),
+                primary = Color(0xFF062618),
+                accent = Color(0xFF0A5C35),
+                muted = Color(0xFF1A4B33),
                 todayBgRes = R.drawable.widget_glass_today_light,
                 prayerHighlightRes = R.drawable.widget_glass_pill_light
             )
         }
     } else {
-        if (dark) {
+        if (isDark) {
             WidgetPalette(
                 isDark = true,
                 bgRes = R.drawable.widget_bg_navy,
                 primary = KMColors.White,
                 accent = KMColors.Gold,
-                muted = Color(0xFFE0EAFF),
+                muted = Color(0xFFE5EEFF),
                 todayBgRes = R.drawable.widget_glass_today_dark,
                 prayerHighlightRes = R.drawable.widget_glass_pill_dark
             )
@@ -125,9 +113,9 @@ private fun paletteFor(context: Context, themePref: String?, prayer: Boolean): W
             WidgetPalette(
                 isDark = false,
                 bgRes = R.drawable.widget_bg_light,
-                primary = Color(0xFF091A3E),
-                accent = Color(0xFF9E5E00),
-                muted = Color(0xFF334B75),
+                primary = Color(0xFF081736),
+                accent = Color(0xFF8C5200),
+                muted = Color(0xFF284068),
                 todayBgRes = R.drawable.widget_glass_today_light,
                 prayerHighlightRes = R.drawable.widget_glass_pill_light
             )
@@ -165,10 +153,10 @@ private fun Shell(
     context: Context,
     view: String,
     prayer: Boolean,
-    themePref: String?,
+    isDark: Boolean,
     content: @Composable (WidgetPalette) -> Unit
 ) {
-    val palette = paletteFor(context, themePref, prayer)
+    val palette = paletteFor(context, isDark, prayer)
     val compact = LocalSize.current.width < 200.dp || LocalSize.current.height < 160.dp
     Box(
         GlanceModifier.fillMaxSize()
@@ -201,7 +189,8 @@ class DailyWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetRepository.read(context)
-        provideContent { DailyContent(context, data) }
+        val isDark = GlassModeStore.resolveIsDark(context)
+        provideContent { DailyContent(context, data, isDark) }
     }
 }
 
@@ -210,8 +199,8 @@ class DailyWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun DailyContent(context: Context, data: Snapshot?) {
-    Shell(context, "home", prayer = false, themePref = data?.theme) { p ->
+private fun DailyContent(context: Context, data: Snapshot?, isDark: Boolean) {
+    Shell(context, "home", prayer = false, isDark = isDark) { p ->
         if (data == null) {
             EmptyState(false, p)
             return@Shell
@@ -286,7 +275,8 @@ class PrayerWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetRepository.read(context)
-        provideContent { PrayerContent(context, data) }
+        val isDark = GlassModeStore.resolveIsDark(context)
+        provideContent { PrayerContent(context, data, isDark) }
     }
 }
 
@@ -295,8 +285,8 @@ class PrayerWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun PrayerContent(context: Context, data: Snapshot?) {
-    Shell(context, "prayer", prayer = true, themePref = data?.theme) { p ->
+private fun PrayerContent(context: Context, data: Snapshot?, isDark: Boolean) {
+    Shell(context, "prayer", prayer = true, isDark = isDark) { p ->
         if (data == null) {
             EmptyState(false, p)
             return@Shell
@@ -416,7 +406,8 @@ class MonthWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetRepository.read(context)
-        provideContent { MonthContent(context, data) }
+        val isDark = GlassModeStore.resolveIsDark(context)
+        provideContent { MonthContent(context, data, isDark) }
     }
 }
 
@@ -425,8 +416,8 @@ class MonthWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun MonthContent(context: Context, data: Snapshot?) {
-    Shell(context, "calendar", prayer = false, themePref = data?.theme) { p ->
+private fun MonthContent(context: Context, data: Snapshot?, isDark: Boolean) {
+    Shell(context, "calendar", prayer = false, isDark = isDark) { p ->
         if (data == null) {
             EmptyState(false, p)
             return@Shell
@@ -520,7 +511,8 @@ class HolidayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = WidgetRepository.read(context)
-        provideContent { HolidayContent(context, data) }
+        val isDark = GlassModeStore.resolveIsDark(context)
+        provideContent { HolidayContent(context, data, isDark) }
     }
 }
 
@@ -529,8 +521,8 @@ class HolidayWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun HolidayContent(context: Context, data: Snapshot?) {
-    Shell(context, "holidays", prayer = false, themePref = data?.theme) { p ->
+private fun HolidayContent(context: Context, data: Snapshot?, isDark: Boolean) {
+    Shell(context, "holidays", prayer = false, isDark = isDark) { p ->
         if (data == null) {
             EmptyState(false, p)
             return@Shell
@@ -584,6 +576,105 @@ private fun HolidayContent(context: Context, data: Snapshot?) {
                             maxLines = 1
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/* ---------------- Widget 5: day planner ---------------- */
+
+class PlannerWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val data = WidgetRepository.read(context)
+        val isDark = GlassModeStore.resolveIsDark(context)
+        provideContent { PlannerContent(context, data, isDark) }
+    }
+}
+
+class PlannerWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget = PlannerWidget()
+}
+
+private fun plannerCatColor(cat: String): Color = when (cat) {
+    "work" -> Color(0xFF4DA3FF)
+    "ibadah" -> Color(0xFF2ECC71)
+    else -> Color(0xFFB388FF)
+}
+
+@Composable
+private fun PlannerContent(context: Context, data: Snapshot?, isDark: Boolean) {
+    Shell(context, "planner", prayer = false, isDark = isDark) { p ->
+        if (data == null) {
+            EmptyState(false, p)
+            return@Shell
+        }
+        val pl = data.planner
+        val compact = LocalSize.current.width < 200.dp || LocalSize.current.height < 160.dp
+        val maxTasks = when {
+            LocalSize.current.height >= 240.dp -> 5
+            LocalSize.current.height >= 170.dp -> 3
+            else -> 2
+        }
+        Column(GlanceModifier.fillMaxSize()) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (data.en) "DAY PLANNER" else "PERANCANG HARIAN",
+                    GlanceModifier.defaultWeight(),
+                    style = style(10, p.muted, true),
+                    maxLines = 1
+                )
+                if (pl != null && pl.total > 0) {
+                    Text(
+                        "${pl.completed}/${pl.total}",
+                        style = style(11, p.accent, true)
+                    )
+                }
+            }
+            Spacer(GlanceModifier.height(4.dp))
+            if (pl == null || pl.tasks.isEmpty()) {
+                Text(
+                    if (data.en) "No tasks for today" else "Tiada tugas hari ini",
+                    style = style(if (compact) 12 else 14, p.primary, true)
+                )
+                Spacer(GlanceModifier.height(2.dp))
+                Text(
+                    if (data.en) "Tap to add your checklist" else "Ketik untuk tambah senarai tugas",
+                    style = style(11, p.muted)
+                )
+            } else {
+                pl.tasks.take(maxTasks).forEach { tk ->
+                    val prefix = if (tk.done) "✓" else "○"
+                    val txtColor = if (tk.done) p.muted else p.primary
+                    Row(
+                        GlanceModifier.fillMaxWidth().padding(vertical = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            prefix,
+                            style = style(
+                                if (compact) 11 else 12,
+                                if (tk.done) p.muted else plannerCatColor(tk.category),
+                                true
+                            )
+                        )
+                        Spacer(GlanceModifier.width(5.dp))
+                        Text(
+                            tk.title,
+                            GlanceModifier.defaultWeight(),
+                            style = style(if (compact) 11 else 12, txtColor, !tk.done),
+                            maxLines = 1
+                        )
+                    }
+                }
+                if (!compact && LocalSize.current.height >= 220.dp && !pl.notePreview.isNullOrBlank()) {
+                    Spacer(GlanceModifier.height(6.dp))
+                    Text(
+                        "“${pl.notePreview}”",
+                        style = style(10, p.muted),
+                        maxLines = 2
+                    )
                 }
             }
         }

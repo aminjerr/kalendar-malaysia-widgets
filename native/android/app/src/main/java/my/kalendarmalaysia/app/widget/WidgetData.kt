@@ -37,6 +37,17 @@ data class SchoolItem(
     val daysUntil: Int, val group: String
 )
 
+data class PlannerTask(
+    val id: String, val title: String,
+    val category: String, val priority: String,
+    val done: Boolean
+)
+
+data class PlannerSnapshot(
+    val date: String, val total: Int, val completed: Int,
+    val tasks: List<PlannerTask>, val notePreview: String?
+)
+
 data class Snapshot(
     val raw: JSONObject,
     val language: String,
@@ -54,7 +65,8 @@ data class Snapshot(
     val holidays: List<HolidayItem>,
     val schoolBreaks: List<SchoolItem>,
     val prayerUpdatedAt: String?, val prayerSource: String,
-    val lastUpdatedAt: String?
+    val lastUpdatedAt: String?,
+    val planner: PlannerSnapshot? = null
 ) {
     val en get() = language == "en"
     fun weekday() = if (en) weekdayEn else weekdayMs
@@ -126,7 +138,24 @@ fun parseSnapshot(json: String): Snapshot? = try {
             } ?: emptyList(),
             prayerUpdatedAt = status.strOrNull("prayerUpdatedAt"),
             prayerSource = status.str("prayerSource").ifBlank { "none" },
-            lastUpdatedAt = status.strOrNull("lastUpdatedAt")
+            lastUpdatedAt = status.strOrNull("lastUpdatedAt"),
+            planner = o.optJSONObject("planner")?.let { p ->
+                PlannerSnapshot(
+                    date = p.str("date"),
+                    total = p.optInt("total", 0),
+                    completed = p.optInt("completed", 0),
+                    tasks = p.optJSONArray("tasks")?.objects()?.map { tk ->
+                        PlannerTask(
+                            id = tk.str("id"),
+                            title = tk.str("title"),
+                            category = tk.str("category").ifBlank { "personal" },
+                            priority = tk.str("priority").ifBlank { "medium" },
+                            done = tk.optBoolean("done", false)
+                        )
+                    } ?: emptyList(),
+                    notePreview = p.strOrNull("notePreview")
+                )
+            }
         )
     }
 } catch (e: Exception) { null }
@@ -146,6 +175,182 @@ object WidgetRepository {
 
     suspend fun read(context: Context): Snapshot? =
         readRaw(context)?.let { parseSnapshot(it) }
+}
+
+/**
+ * Single source of truth for Android widget glass mode.
+ * Stored in SharedPreferences under key "glass_mode" with values:
+ * "auto" (default), "cerah", or "gelap".
+ * Survives app close, device reboot, and APK updates.
+ */
+object GlassModeStore {
+    const val PREFS_NAME = "kalendar_widget_prefs"
+    const val KEY_GLASS_MODE = "glass_mode"
+    const val MODE_AUTO = "auto"
+    const val MODE_LIGHT = "cerah"
+    const val MODE_DARK = "gelap"
+
+    fun normalize(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        "cerah", "light" -> MODE_LIGHT
+        "gelap", "dark" -> MODE_DARK
+        else -> MODE_AUTO
+    }
+
+    fun read(context: Context): String {
+        val prefs = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return normalize(prefs.getString(KEY_GLASS_MODE, MODE_AUTO))
+    }
+
+    fun write(context: Context, rawMode: String?): String {
+        val mode = normalize(rawMode)
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_GLASS_MODE, mode)
+            .commit()
+        return mode
+    }
+
+    fun resolveIsDark(context: Context): Boolean = when (read(context)) {
+        MODE_DARK -> true
+        MODE_LIGHT -> false
+        else -> {
+            val night = context.resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK
+            night == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+    }
+}
+
+/**
+ * Standalone location & JAKIM zone preferences stored in SharedPreferences
+ * so the companion widget APK does not depend on PWA localStorage.
+ */
+object WidgetLocationStore {
+    const val KEY_STATE_CODE = "widget_state_code"
+    const val KEY_ZONE_CODE = "widget_zone_code"
+    const val DEFAULT_STATE = "KUL"
+    const val DEFAULT_ZONE = "WLY01"
+
+    data class StateInfo(val code: String, val nameMs: String, val nameEn: String, val schoolGroup: String)
+    data class ZoneInfo(val code: String, val stateCode: String, val name: String)
+
+    val STATES: List<StateInfo> = listOf(
+        StateInfo("JHR", "Johor", "Johor", "B"),
+        StateInfo("KDH", "Kedah", "Kedah", "A"),
+        StateInfo("KTN", "Kelantan", "Kelantan", "A"),
+        StateInfo("MLK", "Melaka", "Malacca", "B"),
+        StateInfo("NSN", "Negeri Sembilan", "Negeri Sembilan", "B"),
+        StateInfo("PHG", "Pahang", "Pahang", "B"),
+        StateInfo("PRK", "Perak", "Perak", "B"),
+        StateInfo("PLS", "Perlis", "Perlis", "B"),
+        StateInfo("PNG", "Pulau Pinang", "Penang", "B"),
+        StateInfo("SBH", "Sabah", "Sabah", "B"),
+        StateInfo("SWK", "Sarawak", "Sarawak", "B"),
+        StateInfo("SGR", "Selangor", "Selangor", "B"),
+        StateInfo("TRG", "Terengganu", "Terengganu", "A"),
+        StateInfo("KUL", "W.P. Kuala Lumpur", "Kuala Lumpur", "B"),
+        StateInfo("PJY", "W.P. Putrajaya", "Putrajaya", "B"),
+        StateInfo("LBN", "W.P. Labuan", "Labuan", "B")
+    )
+
+    val ZONES: List<ZoneInfo> = listOf(
+        ZoneInfo("JHR01", "JHR", "Pulau Aur dan Pulau Pemanggil"),
+        ZoneInfo("JHR02", "JHR", "Johor Bahru, Kota Tinggi, Mersing, Kulai"),
+        ZoneInfo("JHR03", "JHR", "Kluang dan Pontian"),
+        ZoneInfo("JHR04", "JHR", "Batu Pahat, Muar, Segamat, Gemas Johor"),
+        ZoneInfo("KDH01", "KDH", "Kota Setar, Pokok Sena, Kubang Pasu"),
+        ZoneInfo("KDH02", "KDH", "Kuala Muda, Pendang, Yan"),
+        ZoneInfo("KDH03", "KDH", "Padang Terap dan Sik"),
+        ZoneInfo("KDH04", "KDH", "Baling"),
+        ZoneInfo("KDH05", "KDH", "Kulim dan Bandar Baharu"),
+        ZoneInfo("KDH06", "KDH", "Langkawi"),
+        ZoneInfo("KDH07", "KDH", "Gunung Jerai"),
+        ZoneInfo("KTN01", "KTN", "Kota Bharu, Bachok, Pasir Puteh, Tumpat, Pasir Mas, Tanah Merah, Machang, Kuala Krai"),
+        ZoneInfo("KTN02", "KTN", "Jeli, Gua Musang, Lojing"),
+        ZoneInfo("MLK01", "MLK", "Seluruh Negeri Melaka"),
+        ZoneInfo("NGS01", "NSN", "Jempol dan Tampin"),
+        ZoneInfo("NGS02", "NSN", "Kuala Pilah, Jelebu, Rembau"),
+        ZoneInfo("NGS03", "NSN", "Port Dickson dan Seremban"),
+        ZoneInfo("PHG01", "PHG", "Pulau Tioman"),
+        ZoneInfo("PHG02", "PHG", "Kuantan, Pekan, Muadzam Shah"),
+        ZoneInfo("PHG03", "PHG", "Maran, Chenor, Temerloh, Bera, Jengka, Jerantut"),
+        ZoneInfo("PHG04", "PHG", "Bentong, Raub, Lipis"),
+        ZoneInfo("PHG05", "PHG", "Bukit Tinggi, Genting Sempah, Janda Baik"),
+        ZoneInfo("PHG06", "PHG", "Cameron Highlands, Bukit Fraser, Genting Highlands"),
+        ZoneInfo("PHG07", "PHG", "Daerah Rompin"),
+        ZoneInfo("PRK01", "PRK", "Tapah, Slim River, Tanjung Malim"),
+        ZoneInfo("PRK02", "PRK", "Ipoh, Batu Gajah, Kampar, Sungai Siput, Kuala Kangsar"),
+        ZoneInfo("PRK03", "PRK", "Pengkalan Hulu, Gerik, Lenggong"),
+        ZoneInfo("PRK04", "PRK", "Temengor dan Belum"),
+        ZoneInfo("PRK05", "PRK", "Teluk Intan, Bagan Datuk, Lumut, Sitiawan, Pangkor"),
+        ZoneInfo("PRK06", "PRK", "Selama, Taiping, Bagan Serai, Parit Buntar"),
+        ZoneInfo("PRK07", "PRK", "Bukit Larut"),
+        ZoneInfo("PLS01", "PLS", "Seluruh Negeri Perlis"),
+        ZoneInfo("PNG01", "PNG", "Seluruh Negeri Pulau Pinang"),
+        ZoneInfo("SBH01", "SBH", "Sandakan (Timur)"),
+        ZoneInfo("SBH02", "SBH", "Sandakan (Barat)"),
+        ZoneInfo("SBH03", "SBH", "Tawau (Timur)"),
+        ZoneInfo("SBH04", "SBH", "Tawau (Barat)"),
+        ZoneInfo("SBH05", "SBH", "Kudat, Kota Marudu, Pitas, Pulau Banggi"),
+        ZoneInfo("SBH06", "SBH", "Gunung Kinabalu"),
+        ZoneInfo("SBH07", "SBH", "Pantai Barat: Kota Kinabalu, Penampang, Tuaran, Papar, Ranau"),
+        ZoneInfo("SBH08", "SBH", "Pedalaman (Atas): Keningau, Tambunan, Nabawan"),
+        ZoneInfo("SBH09", "SBH", "Pedalaman (Bawah): Beaufort, Sipitang, Tenom"),
+        ZoneInfo("SWK01", "SWK", "Limbang, Sundar, Trusan, Lawas"),
+        ZoneInfo("SWK02", "SWK", "Miri, Niah, Sibuti, Bekenu, Marudi"),
+        ZoneInfo("SWK03", "SWK", "Bintulu, Tatau, Suai, Belaga"),
+        ZoneInfo("SWK04", "SWK", "Sibu, Mukah, Kapit, Song"),
+        ZoneInfo("SWK05", "SWK", "Sarikei, Belawai, Bintangor, Julau"),
+        ZoneInfo("SWK06", "SWK", "Sri Aman, Betong, Lubok Antu"),
+        ZoneInfo("SWK07", "SWK", "Samarahan, Simunjan, Serian"),
+        ZoneInfo("SWK08", "SWK", "Kuching, Bau, Lundu, Sematan"),
+        ZoneInfo("SWK09", "SWK", "Kampung Patarikan"),
+        ZoneInfo("SGR01", "SGR", "Hulu Selangor, Gombak, Petaling/Shah Alam, Hulu Langat, Sepang"),
+        ZoneInfo("SGR02", "SGR", "Sabak Bernam dan Kuala Selangor"),
+        ZoneInfo("SGR03", "SGR", "Klang dan Kuala Langat"),
+        ZoneInfo("TRG01", "TRG", "Kuala Terengganu, Marang, Kuala Nerus"),
+        ZoneInfo("TRG02", "TRG", "Besut dan Setiu"),
+        ZoneInfo("TRG03", "TRG", "Hulu Terengganu"),
+        ZoneInfo("TRG04", "TRG", "Dungun dan Kemaman"),
+        ZoneInfo("WLY01", "KUL", "Kuala Lumpur dan Putrajaya"),
+        ZoneInfo("WLY02", "LBN", "Labuan")
+    )
+
+    fun stateByCode(code: String?): StateInfo =
+        STATES.firstOrNull { it.code == code } ?: STATES.first { it.code == DEFAULT_STATE }
+
+    fun zoneByCode(code: String?): ZoneInfo =
+        ZONES.firstOrNull { it.code == code } ?: ZONES.first { it.code == DEFAULT_ZONE }
+
+    fun zonesForState(stateCode: String): List<ZoneInfo> {
+        val targetState = if (stateCode == "PJY") "KUL" else stateCode
+        return ZONES.filter { it.stateCode == targetState }.ifEmpty { ZONES }
+    }
+
+    fun readState(context: Context): String {
+        val prefs = context.applicationContext
+            .getSharedPreferences(GlassModeStore.PREFS_NAME, Context.MODE_PRIVATE)
+        return stateByCode(prefs.getString(KEY_STATE_CODE, DEFAULT_STATE)).code
+    }
+
+    fun readZone(context: Context): String {
+        val prefs = context.applicationContext
+            .getSharedPreferences(GlassModeStore.PREFS_NAME, Context.MODE_PRIVATE)
+        return zoneByCode(prefs.getString(KEY_ZONE_CODE, DEFAULT_ZONE)).code
+    }
+
+    fun write(context: Context, stateCode: String, zoneCode: String) {
+        val st = stateByCode(stateCode)
+        val zn = zoneByCode(zoneCode)
+        context.applicationContext
+            .getSharedPreferences(GlassModeStore.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_STATE_CODE, st.code)
+            .putString(KEY_ZONE_CODE, zn.code)
+            .commit()
+    }
 }
 
 data class PrayerPoint(
