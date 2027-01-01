@@ -324,7 +324,13 @@
       }
       var changedLoc = false;
       if (typeof S !== 'undefined' && ns.stateCode && ns.zoneCode) {
-        if (S.state !== ns.stateCode || S.zone !== ns.zoneCode) {
+        if (ns.hasExplicitLocation === false) {
+          if (S.zone && (S.zone !== 'WLY01' || (S.state && S.state !== 'KUL'))) {
+            if (typeof plugin.setLocation === 'function') {
+              plugin.setLocation({ stateCode: S.state, zoneCode: S.zone }).catch(function () {});
+            }
+          }
+        } else if (S.state !== ns.stateCode || S.zone !== ns.zoneCode) {
           S.state = ns.stateCode;
           S.zone = ns.zoneCode;
           if (typeof saveSettings === 'function') saveSettings();
@@ -349,6 +355,158 @@
       if (plugin && typeof plugin.setLocation === 'function') {
         plugin.setLocation({ stateCode: stateCode, zoneCode: zoneCode }).catch(function () {});
       }
+    };
+
+    window._kmOpenAppLocationSettings = function (kind) {
+      if (!plugin) return;
+      if (kind === 'app' && typeof plugin.openAppSettings === 'function') {
+        plugin.openAppSettings().catch(function () {});
+      } else if (kind === 'location' && typeof plugin.openLocationSettings === 'function') {
+        plugin.openLocationSettings().catch(function () {});
+      }
+    };
+
+    function withGpsTimeout(promise, ms, errCode) {
+      return new Promise(function (resolve, reject) {
+        var settled = false;
+        var tid = setTimeout(function () {
+          if (!settled) { settled = true; reject(new Error(errCode || 'TIMEOUT')); }
+        }, ms);
+        Promise.resolve(promise).then(function (val) {
+          if (!settled) { settled = true; clearTimeout(tid); resolve(val); }
+        }).catch(function (err) {
+          if (!settled) { settled = true; clearTimeout(tid); reject(err); }
+        });
+      });
+    }
+
+    window._kmDetectNativeGps = async function () {
+      var Geo = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+      if (!Geo || typeof Geo.checkPermissions !== 'function' || typeof Geo.getCurrentPosition !== 'function') {
+        return { ok: false, code: 'unavailable' };
+      }
+
+      var readDiag = async function () {
+        if (plugin && typeof plugin.getLocationDiagnostics === 'function') {
+          try { return await plugin.getLocationDiagnostics(); } catch (_) {}
+        }
+        return null;
+      };
+
+      var diag = await readDiag();
+      if (diag && diag.permanentlyDenied) {
+        return { ok: false, code: 'permission_permanently_denied' };
+      }
+      if (diag && !diag.locationServicesEnabled) {
+        return { ok: false, code: 'location_services_disabled' };
+      }
+
+      var fineGranted = diag ? !!diag.fineGranted : false;
+      var coarseGranted = diag ? !!diag.coarseGranted : false;
+
+      if (!diag || (!fineGranted && !coarseGranted)) {
+        try {
+          var chk = await Geo.checkPermissions();
+          fineGranted = !!(chk && chk.location === 'granted');
+          coarseGranted = !!(chk && chk.coarseLocation === 'granted');
+          if (!fineGranted && !coarseGranted) {
+            if (plugin && typeof plugin.markLocationPermissionAsked === 'function') {
+              try { await plugin.markLocationPermissionAsked(); } catch (_) {}
+            }
+            var req = await Geo.requestPermissions({ permissions: ['location', 'coarseLocation'] });
+            fineGranted = !!(req && req.location === 'granted');
+            coarseGranted = !!(req && req.coarseLocation === 'granted');
+          }
+        } catch (err) {
+          var msg = String((err && err.message) || err || '').toLowerCase();
+          if (msg.indexOf('not enabled') >= 0 || msg.indexOf('disabled') >= 0) {
+            return { ok: false, code: 'location_services_disabled' };
+          }
+        }
+        diag = await readDiag();
+        if (diag) {
+          fineGranted = !!diag.fineGranted;
+          coarseGranted = !!diag.coarseGranted;
+          if (!fineGranted && !coarseGranted) {
+            return { ok: false, code: diag.permanentlyDenied ? 'permission_permanently_denied' : 'permission_denied' };
+          }
+        } else if (!fineGranted && !coarseGranted) {
+          return { ok: false, code: 'permission_denied' };
+        }
+      }
+
+      if (diag && !diag.locationServicesEnabled) {
+        return { ok: false, code: 'location_services_disabled' };
+      }
+
+      var extractCoords = function (res, precision, source) {
+        var c = res && res.coords ? res.coords : res;
+        if (c && typeof c.latitude === 'number' && typeof c.longitude === 'number' &&
+            !(c.latitude === 0 && c.longitude === 0)) {
+          return {
+            ok: true,
+            latitude: c.latitude,
+            longitude: c.longitude,
+            precision: precision,
+            source: source
+          };
+        }
+        return null;
+      };
+
+      var lastErrMsg = '';
+      if (fineGranted) {
+        try {
+          var finePos = await withGpsTimeout(
+            Geo.getCurrentPosition({ enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }),
+            9500, 'TIMEOUT'
+          );
+          var outFine = extractCoords(finePos, 'fine', 'capacitor_fine');
+          if (outFine) return outFine;
+        } catch (eFine) {
+          lastErrMsg = String((eFine && eFine.message) || eFine || '');
+        }
+      }
+
+      if (coarseGranted || fineGranted) {
+        try {
+          var coarsePos = await withGpsTimeout(
+            Geo.getCurrentPosition({ enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }),
+            8500, 'TIMEOUT'
+          );
+          var outCoarse = extractCoords(coarsePos, fineGranted ? 'fine' : 'coarse', 'capacitor_coarse');
+          if (outCoarse) return outCoarse;
+        } catch (eCoarse) {
+          lastErrMsg = String((eCoarse && eCoarse.message) || eCoarse || '');
+        }
+      }
+
+      if (plugin && typeof plugin.getNativeLocationFallback === 'function') {
+        try {
+          var natPos = await withGpsTimeout(
+            plugin.getNativeLocationFallback({ preferCoarse: !fineGranted, timeoutMs: 8000 }),
+            9000, 'TIMEOUT'
+          );
+          var outNat = extractCoords(natPos, fineGranted ? 'fine' : 'coarse', (natPos && natPos.source) || 'native_fallback');
+          if (outNat) return outNat;
+        } catch (eNat) {
+          lastErrMsg = String((eNat && eNat.message) || eNat || '');
+        }
+      }
+
+      var diagAfter = await readDiag();
+      var lower = lastErrMsg.toLowerCase();
+      if ((diagAfter && !diagAfter.locationServicesEnabled) ||
+          lower.indexOf('disabled') >= 0 || lower.indexOf('not enabled') >= 0) {
+        return { ok: false, code: 'location_services_disabled' };
+      }
+      if (diagAfter && !diagAfter.fineGranted && !diagAfter.coarseGranted) {
+        return { ok: false, code: diagAfter.permanentlyDenied ? 'permission_permanently_denied' : 'permission_denied' };
+      }
+      if (lower.indexOf('timeout') >= 0 || lower.indexOf('unavailable') >= 0) {
+        return { ok: false, code: 'timeout' };
+      }
+      return { ok: false, code: 'timeout' };
     };
 
     /* Native Android prayer notification bridge (replaces web Notification API
@@ -418,6 +576,10 @@
     if (App) {
       App.addListener('appUrlOpen', function (e) { openView(e.url); });
       App.addListener('backButton', function () {
+        var gpsOv = document.getElementById('gpsConfirmOverlay');
+        if (gpsOv && !gpsOv.hidden && typeof closeGpsConfirm === 'function') {
+          closeGpsConfirm(); return;
+        }
         var eventOv = document.getElementById('eventOverlay');
         if (eventOv && !eventOv.hidden && typeof closeEventForm === 'function') {
           closeEventForm(); return;

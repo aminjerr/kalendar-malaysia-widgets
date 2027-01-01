@@ -1,9 +1,23 @@
 package my.kalendarmalaysia.app
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
@@ -21,6 +35,7 @@ import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetLocationStore
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
 import my.kalendarmalaysia.app.widget.WidgetRepository
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Bridge: web snapshot -> DataStore -> Glance widgets + native AlarmManager prayer reminders. */
 @CapacitorPlugin(
@@ -211,6 +226,7 @@ class KalendarWidgetPlugin : Plugin() {
         missing.forEach { missingArr.put(it) }
         call.resolve(
             JSObject()
+                .put("hasExplicitLocation", WidgetLocationStore.hasExplicitLocation(context))
                 .put("stateCode", WidgetLocationStore.readState(context))
                 .put("zoneCode", WidgetLocationStore.readZone(context))
                 .put("glassMode", GlassModeStore.read(context))
@@ -247,7 +263,235 @@ class KalendarWidgetPlugin : Plugin() {
         )
     }
 
+    @PluginMethod
+    fun markLocationPermissionAsked(call: PluginCall) {
+        context.applicationContext
+            .getSharedPreferences(GlassModeStore.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_LOC_PERM_ASKED, true)
+            .commit()
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun getLocationDiagnostics(call: PluginCall) {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        val servicesEnabled = lm != null && LocationManagerCompat.isLocationEnabled(lm)
+        val askedBefore = context.applicationContext
+            .getSharedPreferences(GlassModeStore.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_LOC_PERM_ASKED, false)
+        val act = activity
+        val shouldShowRationale = if (act != null) {
+            ActivityCompat.shouldShowRequestPermissionRationale(act, Manifest.permission.ACCESS_FINE_LOCATION) ||
+                ActivityCompat.shouldShowRequestPermissionRationale(act, Manifest.permission.ACCESS_COARSE_LOCATION)
+        } else {
+            false
+        }
+        val permanentlyDenied = !fineGranted && !coarseGranted && askedBefore && !shouldShowRationale
+        call.resolve(
+            JSObject()
+                .put("fineGranted", fineGranted)
+                .put("coarseGranted", coarseGranted)
+                .put("anyGranted", fineGranted || coarseGranted)
+                .put("locationServicesEnabled", servicesEnabled)
+                .put("askedBefore", askedBefore)
+                .put("shouldShowRationale", shouldShowRationale)
+                .put("permanentlyDenied", permanentlyDenied)
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    @PluginMethod
+    fun getNativeLocationFallback(call: PluginCall) {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!fineGranted && !coarseGranted) {
+            call.reject("PERMISSION_DENIED")
+            return
+        }
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (lm == null || !LocationManagerCompat.isLocationEnabled(lm)) {
+            call.reject("LOCATION_SERVICES_DISABLED")
+            return
+        }
+
+        val preferCoarse = call.getBoolean("preferCoarse", !fineGranted) ?: !fineGranted
+        val timeoutMs = (call.getInt("timeoutMs", 8000) ?: 8000).toLong().coerceIn(2000L, 15000L)
+
+        fun resolveWithLocation(loc: Location, source: String) {
+            call.resolve(
+                JSObject()
+                    .put("latitude", loc.latitude)
+                    .put("longitude", loc.longitude)
+                    .put("accuracy", loc.accuracy.toDouble())
+                    .put("source", source)
+            )
+        }
+
+        fun pickNewestLastKnown(): Location? {
+            val candidates = mutableListOf<String>()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                candidates.add(LocationManager.FUSED_PROVIDER)
+            }
+            if (fineGranted) candidates.add(LocationManager.GPS_PROVIDER)
+            candidates.add(LocationManager.NETWORK_PROVIDER)
+            candidates.add(LocationManager.PASSIVE_PROVIDER)
+            var best: Location? = null
+            for (provider in candidates.distinct()) {
+                val loc = try { lm.getLastKnownLocation(provider) } catch (_: Exception) { null } ?: continue
+                if (loc.latitude == 0.0 && loc.longitude == 0.0) continue
+                if (best == null || loc.elapsedRealtimeNanos > best.elapsedRealtimeNanos) {
+                    best = loc
+                }
+            }
+            return best
+        }
+
+        val providerOrder = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER)) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
+            if (preferCoarse || !fineGranted) {
+                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) add(LocationManager.NETWORK_PROVIDER)
+                if (fineGranted && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) add(LocationManager.GPS_PROVIDER)
+            } else {
+                if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) add(LocationManager.GPS_PROVIDER)
+                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) add(LocationManager.NETWORK_PROVIDER)
+            }
+        }
+
+        val chosenProvider = providerOrder.firstOrNull()
+        if (chosenProvider == null) {
+            val cached = pickNewestLastKnown()
+            if (cached != null) {
+                resolveWithLocation(cached, "last_known")
+            } else {
+                call.reject("LOCATION_UNAVAILABLE")
+            }
+            return
+        }
+
+        val handler = Handler(Looper.getMainLooper())
+        val settled = AtomicBoolean(false)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val cancelSignal = CancellationSignal()
+            val timeoutTask = Runnable {
+                if (settled.compareAndSet(false, true)) {
+                    cancelSignal.cancel()
+                    val cached = pickNewestLastKnown()
+                    if (cached != null) resolveWithLocation(cached, "last_known")
+                    else call.reject("TIMEOUT")
+                }
+            }
+            handler.postDelayed(timeoutTask, timeoutMs)
+            try {
+                lm.getCurrentLocation(chosenProvider, cancelSignal, context.mainExecutor) { loc ->
+                    if (settled.compareAndSet(false, true)) {
+                        handler.removeCallbacks(timeoutTask)
+                        if (loc != null && !(loc.latitude == 0.0 && loc.longitude == 0.0)) {
+                            resolveWithLocation(loc, "native_current")
+                        } else {
+                            val cached = pickNewestLastKnown()
+                            if (cached != null) resolveWithLocation(cached, "last_known")
+                            else call.reject("TIMEOUT")
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                if (settled.compareAndSet(false, true)) {
+                    handler.removeCallbacks(timeoutTask)
+                    val cached = pickNewestLastKnown()
+                    if (cached != null) resolveWithLocation(cached, "last_known")
+                    else call.reject("LOCATION_UNAVAILABLE")
+                }
+            }
+        } else {
+            val listener = object : LocationListener {
+                override fun onLocationChanged(loc: Location) {
+                    if (settled.compareAndSet(false, true)) {
+                        handler.removeCallbacksAndMessages(null)
+                        try { lm.removeUpdates(this) } catch (_: Exception) {}
+                        resolveWithLocation(loc, "native_single")
+                    }
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+            }
+            handler.postDelayed({
+                if (settled.compareAndSet(false, true)) {
+                    try { lm.removeUpdates(listener) } catch (_: Exception) {}
+                    val cached = pickNewestLastKnown()
+                    if (cached != null) resolveWithLocation(cached, "last_known")
+                    else call.reject("TIMEOUT")
+                }
+            }, timeoutMs)
+            handler.post {
+                try {
+                    @Suppress("DEPRECATION")
+                    lm.requestSingleUpdate(chosenProvider, listener, Looper.getMainLooper())
+                } catch (_: Exception) {
+                    if (settled.compareAndSet(false, true)) {
+                        handler.removeCallbacksAndMessages(null)
+                        val cached = pickNewestLastKnown()
+                        if (cached != null) resolveWithLocation(cached, "last_known")
+                        else call.reject("LOCATION_UNAVAILABLE")
+                    }
+                }
+            }
+        }
+    }
+
+    @PluginMethod
+    fun openAppSettings(call: PluginCall) {
+        try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
+            val act = activity
+            if (act != null) {
+                act.startActivity(intent)
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            }
+            call.resolve(JSObject().put("ok", true))
+        } catch (e: Exception) {
+            call.reject("openAppSettings failed: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun openLocationSettings(call: PluginCall) {
+        try {
+            val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            val act = activity
+            if (act != null) {
+                act.startActivity(intent)
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            }
+            call.resolve(JSObject().put("ok", true))
+        } catch (e: Exception) {
+            call.reject("openLocationSettings failed: ${e.message}")
+        }
+    }
+
     companion object {
+        private const val KEY_LOC_PERM_ASKED = "loc_permission_asked"
         private val JSONObject_NIL: Any = org.json.JSONObject.NULL
     }
 }

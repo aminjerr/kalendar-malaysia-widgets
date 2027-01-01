@@ -478,6 +478,14 @@ main{padding-top:14px}
 .notify-status.ok{border-color:var(--green)}
 .notify-status.warn{background:#fff3cd;color:#6b4e00;border-color:#e8cf7a}
 [data-theme="dark"] .notify-status.warn{background:#3a2f05;color:#ffd76a}
+.gps-feedback{margin:10px 0 6px}
+.gps-feedback.err{background:#fdecea;color:#8a1c17;border-color:#f2b8b5}
+[data-theme="dark"] .gps-feedback.err{background:#3d1616;color:#ffb4ab;border-color:#7a2e2a}
+.gps-feedback-msg{margin:0}
+.gps-feedback-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#gpsConfirmOverlay{z-index:125;align-items:center;justify-content:center;padding:16px}
+#gpsConfirmOverlay .overlay-card{width:min(440px,100%);border-radius:22px;padding:18px}
+.gps-confirm-zone{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;font-size:.92rem;line-height:1.45}
 .field input,.field select,.field textarea,.inline-select,.search-row input{font-size:16px}
 .inline-select{min-height:44px;max-width:46vw}
 .toggle-row{min-height:48px}
@@ -1983,6 +1991,7 @@ main{padding-bottom:calc(108px + var(--safe-b))!important;touch-action:pan-y}
       <label class="field"><span data-i18n="zone">Zon Waktu Solat JAKIM</span>
         <select id="selZone"></select></label>
       <button id="btnGps" class="btn btn-ghost btn-block" type="button">📍 <span data-i18n="gps">Kesan zon terdekat (GPS)</span></button>
+      <div id="gpsFeedback" class="notify-status gps-feedback" aria-live="polite" hidden></div>
       <p class="muted small" data-i18n="gpsNote">GPS hanya digunakan selepas kebenaran anda dan zon tidak ditukar tanpa pengesahan.</p>
     </section>
     <section class="settings-section" aria-labelledby="setViewTitle">
@@ -2372,6 +2381,22 @@ main{padding-bottom:calc(108px + var(--safe-b))!important;touch-action:pan-y}
         <button type="submit" class="btn btn-primary" data-i18n="save">Simpan</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div id="gpsConfirmOverlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="gpsConfirmTitle">
+  <div class="overlay-card">
+    <div class="overlay-head">
+      <h2 id="gpsConfirmTitle" style="margin:0;font-size:1.05rem">📍 <span data-i18n="gpsConfirmTitle">Zon Waktu Solat Dikesan</span></h2>
+      <button type="button" class="icon-btn" data-close-gps aria-label="Tutup">✕</button>
+    </div>
+    <p id="gpsConfirmMsg" style="margin:6px 0 8px;font-size:.92rem;line-height:1.45"></p>
+    <div id="gpsConfirmDetails" class="gps-confirm-zone"></div>
+    <div class="form-actions" style="margin-top:12px">
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-ghost" data-close-gps data-i18n="cancel">Batal</button>
+      <button type="button" id="btnGpsConfirmApply" class="btn btn-primary" data-i18n="gpsUseZone">Guna zon ini</button>
+    </div>
   </div>
 </div>
 
@@ -3209,7 +3234,18 @@ const I18N = {
     ramadanDay:n=>`Ramadan Hari ke-${n}`, toImsak:'Baki ke Imsak', toBerbuka:'Baki ke Berbuka (Maghrib)',
     ramadanStarts:'Ramadan bermula', search:'Cari', addEvTitle:'Tambah Acara', editEvTitle:'Sunting Acara',
     saved:'Disimpan ✓', deleted:'Dipadam', confirmDelete:'Padam acara ini?', gpsFail:'Lokasi tidak dapat dikesan.',
-    gpsConfirm:(z,a)=>`Zon terdekat dikesan: ${z}, ${a}. Tukar zon waktu solat?`,
+    gpsDetecting:'Mengesan lokasi…', gpsRetry:'Cuba lagi', gpsOpenAppSet:'Buka Tetapan App', gpsOpenLocSet:'Buka Tetapan Lokasi',
+    gpsConfirmTitle:'Zon Waktu Solat Dikesan', gpsUseZone:'Guna zon ini',
+    gpsConfirm:(z,a,st)=>`Zon dikesan: ${st}, ${z}. Guna zon ini?`,
+    gpsUpdated:(st,z)=>`✓ Zon dikemas kini: ${st}, ${z}`,
+    gpsErrDenied:'Kebenaran lokasi ditolak. Benarkan akses lokasi untuk mengesan zon waktu solat terdekat.',
+    gpsErrPermDenied:'Kebenaran lokasi ditolak secara kekal. Buka Tetapan App dan benarkan akses lokasi (Tepat atau Anggaran).',
+    gpsErrPermDeniedWeb:'Kebenaran lokasi disekat oleh pelayar. Benarkan akses lokasi untuk laman ini dalam tetapan pelayar dan cuba lagi.',
+    gpsErrDisabled:'GPS atau Perkhidmatan Lokasi dimatikan. Hidupkan Lokasi telefon untuk mengesan zon terdekat.',
+    gpsErrTimeout:'Carian lokasi tamat masa (timeout) dan tiada lokasi terakhir tersedia. Cuba bergerak ke kawasan terbuka atau pilih zon secara manual.',
+    gpsErrUnmatched:'Koordinat berjaya diperoleh, tetapi tidak dapat dipadankan dengan zon JAKIM Malaysia. Sila pilih negeri dan zon secara manual.',
+    gpsErrUnavailable:'Perkhidmatan lokasi tidak tersedia pada peranti ini. Sila pilih negeri dan zon secara manual.',
+    gpsLastKnownNote:'Menggunakan lokasi terakhir peranti.', gpsApproxNote:'Menggunakan lokasi anggaran.',
     manualInstall:'Android/komputer: buka menu ⋮ atau ikon install pada bar alamat, kemudian pilih “Install app / Tambah ke Skrin Utama”.',
     installHow:'Cara Pasang',
     installIosNote:'iPhone/iPad tiada butang install automatik. Pasang PWA ini melalui menu Kongsi (PWA sahaja — tidak termasuk widget atau azan).',
@@ -3317,7 +3353,18 @@ const I18N = {
     ramadanDay:n=>`Ramadan Day ${n}`, toImsak:'Until Imsak', toBerbuka:'Until Berbuka (Maghrib)',
     ramadanStarts:'Ramadan begins', search:'Search', addEvTitle:'Add Event', editEvTitle:'Edit Event',
     saved:'Saved ✓', deleted:'Deleted', confirmDelete:'Delete this event?', gpsFail:'Could not detect location.',
-    gpsConfirm:(z,a)=>`Nearest zone detected: ${z}, ${a}. Switch prayer zone?`,
+    gpsDetecting:'Detecting location…', gpsRetry:'Try again', gpsOpenAppSet:'Open App Settings', gpsOpenLocSet:'Open Location Settings',
+    gpsConfirmTitle:'Prayer Zone Detected', gpsUseZone:'Use this zone',
+    gpsConfirm:(z,a,st)=>`Zone detected: ${st}, ${z}. Use this zone?`,
+    gpsUpdated:(st,z)=>`✓ Zone updated: ${st}, ${z}`,
+    gpsErrDenied:'Location permission denied. Allow location access to detect your nearest JAKIM zone.',
+    gpsErrPermDenied:'Location permission is permanently denied. Open App Settings and allow location access (Precise or Approximate).',
+    gpsErrPermDeniedWeb:'Location permission is blocked by your browser. Allow location access in site settings and try again.',
+    gpsErrDisabled:'GPS or Location Services are turned off. Turn on device Location to detect your nearest zone.',
+    gpsErrTimeout:'Location request timed out and no recent location was available. Move to a clearer area or pick your zone manually.',
+    gpsErrUnmatched:'Coordinates were received, but could not be matched to any Malaysian JAKIM zone. Please select your state and zone manually.',
+    gpsErrUnavailable:'Location services are unavailable on this device. Please choose your state and zone manually.',
+    gpsLastKnownNote:'Using device last known location.', gpsApproxNote:'Using approximate location.',
     manualInstall:'Android/computer: open the ⋮ menu or the install icon in the address bar, then choose “Install app / Add to Home Screen”.',
     installHow:'How to Install',
     installIosNote:'iPhone/iPad has no automatic install button. Install this PWA through the Share menu (PWA only — excludes widgets and azan).',
@@ -5233,7 +5280,7 @@ function applyLang() {
   $('btnNextMonth').setAttribute('aria-label', t('nextMonth'));
   $('btnDayPrev').setAttribute('aria-label', t('prevDay'));
   $('btnDayNext').setAttribute('aria-label', t('nextDay'));
-  document.querySelectorAll('.drawer-close,[data-close-search],[data-close-day],[data-close-donate],[data-close-event]')
+  document.querySelectorAll('.drawer-close,[data-close-search],[data-close-day],[data-close-donate],[data-close-event],[data-close-gps]')
     .forEach(b => b.setAttribute('aria-label', t('close')));
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
   $('searchInput').placeholder = t('searchPh');
@@ -5606,20 +5653,187 @@ function init() {
     S.notify[key] = e.target.checked; saveSettings(); updateNotifyStatus();
     if (e.target.checked) toast(t('notifyOn'));
   });
-  $('btnGps').onclick = () => {
-    if (!navigator.geolocation) { toast(t('gpsFail')); return; }
-    navigator.geolocation.getCurrentPosition(pos => {
-      const { latitude: la, longitude: lo } = pos.coords;
-      let best = null, bestD = 1e9;
-      for (const z of KM_ZONES) {
-        const d = (z[3]-la)**2 + (z[4]-lo)**2;
-        if (d < bestD) { bestD = d; best = z; }
+  function kmHaversineKm(lat1, lon1, lat2, lon2) {
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  function kmMatchNearestZone(lat, lng) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) {
+      return { ok: false, reason: 'unmatched' };
+    }
+    let best = null, bestKm = Infinity;
+    for (const z of KM_ZONES) {
+      const km = kmHaversineKm(lat, lng, z[3], z[4]);
+      if (km < bestKm) { bestKm = km; best = z; }
+    }
+    if (!best || bestKm > 250) {
+      return { ok: false, reason: 'unmatched', lat, lng, distKm: bestKm };
+    }
+    const st = kmState(best[1]);
+    return {
+      ok: true,
+      zoneCode: best[0],
+      stateCode: best[1],
+      area: best[2],
+      stateNameMs: st[1],
+      stateNameEn: st[2],
+      schoolGroup: st[4],
+      distKm: bestKm
+    };
+  }
+  window.kmMatchNearestZone = kmMatchNearestZone;
+
+  let pendingGpsMatch = null;
+  function closeGpsConfirm() {
+    pendingGpsMatch = null;
+    if ($('gpsConfirmOverlay')) $('gpsConfirmOverlay').hidden = true;
+  }
+  window.closeGpsConfirm = closeGpsConfirm;
+
+  function showGpsFeedback(kind, sourceHint) {
+    const box = $('gpsFeedback');
+    if (!box) return;
+    const isNat = _isNativeApk();
+    let msg = '', cls = 'warn', btns = '';
+    if (kind === 'ok') {
+      cls = 'ok';
+      msg = sourceHint || '';
+    } else if (kind === 'permission_permanently_denied') {
+      cls = 'err';
+      msg = isNat ? t('gpsErrPermDenied') : t('gpsErrPermDeniedWeb');
+      if (isNat) btns = `<button type="button" class="btn btn-primary btn-sm" data-gps-act="app_settings">${t('gpsOpenAppSet')}</button>`;
+      btns += `<button type="button" class="btn btn-ghost btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    } else if (kind === 'permission_denied') {
+      cls = 'warn';
+      msg = t('gpsErrDenied');
+      btns = `<button type="button" class="btn btn-primary btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    } else if (kind === 'location_services_disabled') {
+      cls = 'err';
+      msg = t('gpsErrDisabled');
+      if (isNat) btns = `<button type="button" class="btn btn-primary btn-sm" data-gps-act="loc_settings">${t('gpsOpenLocSet')}</button>`;
+      btns += `<button type="button" class="btn btn-ghost btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    } else if (kind === 'timeout') {
+      cls = 'warn';
+      msg = t('gpsErrTimeout');
+      btns = `<button type="button" class="btn btn-primary btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    } else if (kind === 'unmatched') {
+      cls = 'warn';
+      msg = t('gpsErrUnmatched');
+    } else {
+      cls = 'warn';
+      msg = t('gpsErrUnavailable');
+      btns = `<button type="button" class="btn btn-ghost btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    }
+    box.className = 'notify-status gps-feedback ' + cls;
+    box.innerHTML = `<p class="gps-feedback-msg">${esc(msg)}</p>${btns ? `<div class="gps-feedback-actions">${btns}</div>` : ''}`;
+    box.hidden = false;
+  }
+  if ($('gpsFeedback')) {
+    $('gpsFeedback').addEventListener('click', e => {
+      const btn = e.target.closest('[data-gps-act]');
+      if (!btn) return;
+      const act = btn.dataset.gpsAct;
+      if (act === 'retry') runGpsZoneDetection();
+      else if (act === 'app_settings') window._kmOpenAppLocationSettings?.('app');
+      else if (act === 'loc_settings') window._kmOpenAppLocationSettings?.('location');
+    });
+  }
+  document.querySelectorAll('[data-close-gps]').forEach(b => b.onclick = closeGpsConfirm);
+  if ($('gpsConfirmOverlay')) {
+    $('gpsConfirmOverlay').addEventListener('click', e => { if (e.target.id === 'gpsConfirmOverlay') closeGpsConfirm(); });
+  }
+  async function kmApplyDetectedZone(match) {
+    if (!match || !match.ok) return;
+    S.state = match.stateCode;
+    S.zone = match.zoneCode;
+    saveSettings();
+    for (const k of Object.keys(prayerMem)) delete prayerMem[k];
+    buildSettings();
+    renderNav();
+    window._kmSyncNativeLocation?.(S.state, S.zone);
+    go(view, { keepDrawer: true, fromBack: true });
+    const stDisplay = S.lang === 'en' ? match.stateNameEn : match.stateNameMs;
+    showGpsFeedback('ok', t('gpsUpdated')(stDisplay, match.zoneCode));
+    toast(t('gpsUpdated')(stDisplay, match.zoneCode));
+    try {
+      const now = kmNowMYT();
+      await loadPrayerMonth(S.zone, +now.iso.slice(0, 4), +now.iso.slice(5, 7) - 1, true);
+      if (['home', 'prayer', 'ramadan', 'widgets'].includes(view)) go(view, { keepDrawer: true, fromBack: true });
+    } catch (e) {}
+    window.KMWidgetBridge?.sync('immediate');
+  }
+  if ($('btnGpsConfirmApply')) {
+    $('btnGpsConfirmApply').onclick = () => {
+      const match = pendingGpsMatch;
+      closeGpsConfirm();
+      if (match) kmApplyDetectedZone(match);
+    };
+  }
+  function openGpsConfirmModal(match, gpsResult) {
+    pendingGpsMatch = match;
+    const stDisplay = S.lang === 'en' ? match.stateNameEn : match.stateNameMs;
+    $('gpsConfirmMsg').textContent = t('gpsConfirm')(match.zoneCode, match.area, stDisplay);
+    const notes = [];
+    if (gpsResult.source === 'last_known') notes.push(t('gpsLastKnownNote'));
+    else if (gpsResult.precision === 'coarse') notes.push(t('gpsApproxNote'));
+    $('gpsConfirmDetails').innerHTML =
+      `<b>${esc(stDisplay)}</b> · ${t('group')} ${esc(match.schoolGroup)}<br>` +
+      `<b>${esc(match.zoneCode)}</b> — ${esc(match.area)}` +
+      (notes.length ? `<div class="muted small" style="margin-top:6px">${esc(notes.join(' '))}</div>` : '');
+    $('gpsConfirmOverlay').hidden = false;
+  }
+  async function runWebGpsDetection() {
+    if (!navigator.geolocation) return { ok: false, code: 'unavailable' };
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const st = await navigator.permissions.query({ name: 'geolocation' });
+        if (st && st.state === 'denied') return { ok: false, code: 'permission_permanently_denied' };
       }
-      if (best && confirm(t('gpsConfirm')(best[0], best[2]))) {
-        S.zone = best[0]; saveSettings(); buildSettings(); window._kmSyncNativeLocation?.(S.state, S.zone); go(view, { keepDrawer: true, fromBack: true });
+    } catch (e) {}
+    const getWebPos = opts => new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, opts);
+    });
+    try {
+      const pos = await getWebPos({ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+      return { ok: true, latitude: pos.coords.latitude, longitude: pos.coords.longitude, precision: 'web', source: 'web' };
+    } catch (err) {
+      if (err && err.code === 1) return { ok: false, code: 'permission_denied' };
+      if (err && err.code === 2) return { ok: false, code: 'location_services_disabled' };
+      if (err && err.code === 3) return { ok: false, code: 'timeout' };
+      return { ok: false, code: 'unavailable' };
+    }
+  }
+  async function runGpsZoneDetection() {
+    const btn = $('btnGps');
+    const lbl = btn ? btn.querySelector('[data-i18n="gps"]') : null;
+    if (btn) btn.disabled = true;
+    if (lbl) lbl.textContent = t('gpsDetecting');
+    if ($('gpsFeedback')) $('gpsFeedback').hidden = true;
+    try {
+      const gpsRes = _isNativeApk()
+        ? (typeof window._kmDetectNativeGps === 'function'
+            ? await window._kmDetectNativeGps()
+            : { ok: false, code: 'unavailable' })
+        : await runWebGpsDetection();
+      if (!gpsRes || !gpsRes.ok) {
+        const code = (gpsRes && gpsRes.code) || 'unavailable';
+        showGpsFeedback(code);
+        return;
       }
-    }, () => toast(t('gpsFail')), { timeout: 10000 });
-  };
+      const match = kmMatchNearestZone(gpsRes.latitude, gpsRes.longitude);
+      if (!match.ok) {
+        showGpsFeedback('unmatched');
+        return;
+      }
+      openGpsConfirmModal(match, gpsRes);
+    } finally {
+      if (btn) btn.disabled = false;
+      if (lbl) lbl.textContent = t('gps');
+    }
+  }
+  $('btnGps').onclick = () => { runGpsZoneDetection(); };
   /* search */
   $('btnSearch').onclick = () => { $('searchOverlay').hidden = false;
     setTimeout(() => $('searchInput').focus(), 50); };
@@ -5672,7 +5886,7 @@ function init() {
         e.target.matches('[data-shortcut][role="button"]')) {
       e.preventDefault(); e.target.click(); return;
     }
-    if (e.key === 'Escape') { closeDayPopup(); closeDonate(); closeDrawers(); $('searchOverlay').hidden = true; }
+    if (e.key === 'Escape') { closeDayPopup(); closeDonate(); closeGpsConfirm(); closeDrawers(); $('searchOverlay').hidden = true; }
     if (!$('dayOverlay').hidden && popupDate) {
       if (e.key === 'ArrowLeft') openDayPopup(kmAddDays(popupDate, -1));
       if (e.key === 'ArrowRight') openDayPopup(kmAddDays(popupDate, 1));

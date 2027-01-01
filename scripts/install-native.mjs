@@ -33,6 +33,8 @@ if (existsSync('android')) {
   // Manifest: widget & notification receivers inside <application>.
   const manifest = 'android/app/src/main/AndroidManifest.xml';
   const permissions = [
+    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+    '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
     '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
     '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
     '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',

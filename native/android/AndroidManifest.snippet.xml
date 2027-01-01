@@ -1,3 +1,7 @@
+        <!-- Required permissions patched by scripts/install-native.mjs:
+             ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, POST_NOTIFICATIONS,
+             RECEIVE_BOOT_COMPLETED, SCHEDULE_EXACT_ALARM, USE_FULL_SCREEN_INTENT,
+             VIBRATE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, WAKE_LOCK -->
         <!-- KALENDAR MALAYSIA widgets & notification receivers -->
         <receiver android:name=".widget.DailyWidgetReceiver"
             android:exported="true" android:label="@string/widget_daily_label">

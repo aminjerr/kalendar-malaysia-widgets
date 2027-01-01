@@ -320,6 +320,12 @@ object WidgetLocationStore {
         return zoneByCode(prefs.getString(KEY_ZONE_CODE, DEFAULT_ZONE)).code
     }
 
+    fun hasExplicitLocation(context: Context): Boolean {
+        val prefs = context.applicationContext
+            .getSharedPreferences(GlassModeStore.PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.contains(KEY_ZONE_CODE)
+    }
+
     fun write(context: Context, stateCode: String, zoneCode: String) {
         val st = stateByCode(stateCode)
         val zn = zoneByCode(zoneCode)

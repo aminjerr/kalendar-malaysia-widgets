@@ -478,6 +478,14 @@ main{padding-top:14px}
 .notify-status.ok{border-color:var(--green)}
 .notify-status.warn{background:#fff3cd;color:#6b4e00;border-color:#e8cf7a}
 [data-theme="dark"] .notify-status.warn{background:#3a2f05;color:#ffd76a}
+.gps-feedback{margin:10px 0 6px}
+.gps-feedback.err{background:#fdecea;color:#8a1c17;border-color:#f2b8b5}
+[data-theme="dark"] .gps-feedback.err{background:#3d1616;color:#ffb4ab;border-color:#7a2e2a}
+.gps-feedback-msg{margin:0}
+.gps-feedback-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#gpsConfirmOverlay{z-index:125;align-items:center;justify-content:center;padding:16px}
+#gpsConfirmOverlay .overlay-card{width:min(440px,100%);border-radius:22px;padding:18px}
+.gps-confirm-zone{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;font-size:.92rem;line-height:1.45}
 .field input,.field select,.field textarea,.inline-select,.search-row input{font-size:16px}
 .inline-select{min-height:44px;max-width:46vw}
 .toggle-row{min-height:48px}
@@ -1983,6 +1991,7 @@ main{padding-bottom:calc(108px + var(--safe-b))!important;touch-action:pan-y}
       <label class="field"><span data-i18n="zone">Zon Waktu Solat JAKIM</span>
         <select id="selZone"></select></label>
       <button id="btnGps" class="btn btn-ghost btn-block" type="button">📍 <span data-i18n="gps">Kesan zon terdekat (GPS)</span></button>
+      <div id="gpsFeedback" class="notify-status gps-feedback" aria-live="polite" hidden></div>
       <p class="muted small" data-i18n="gpsNote">GPS hanya digunakan selepas kebenaran anda dan zon tidak ditukar tanpa pengesahan.</p>
     </section>
     <section class="settings-section" aria-labelledby="setViewTitle">
@@ -2372,6 +2381,22 @@ main{padding-bottom:calc(108px + var(--safe-b))!important;touch-action:pan-y}
         <button type="submit" class="btn btn-primary" data-i18n="save">Simpan</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div id="gpsConfirmOverlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="gpsConfirmTitle">
+  <div class="overlay-card">
+    <div class="overlay-head">
+      <h2 id="gpsConfirmTitle" style="margin:0;font-size:1.05rem">📍 <span data-i18n="gpsConfirmTitle">Zon Waktu Solat Dikesan</span></h2>
+      <button type="button" class="icon-btn" data-close-gps aria-label="Tutup">✕</button>
+    </div>
+    <p id="gpsConfirmMsg" style="margin:6px 0 8px;font-size:.92rem;line-height:1.45"></p>
+    <div id="gpsConfirmDetails" class="gps-confirm-zone"></div>
+    <div class="form-actions" style="margin-top:12px">
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-ghost" data-close-gps data-i18n="cancel">Batal</button>
+      <button type="button" id="btnGpsConfirmApply" class="btn btn-primary" data-i18n="gpsUseZone">Guna zon ini</button>
+    </div>
   </div>
 </div>
 
@@ -3209,7 +3234,18 @@ const I18N = {
     ramadanDay:n=>`Ramadan Hari ke-${n}`, toImsak:'Baki ke Imsak', toBerbuka:'Baki ke Berbuka (Maghrib)',
     ramadanStarts:'Ramadan bermula', search:'Cari', addEvTitle:'Tambah Acara', editEvTitle:'Sunting Acara',
     saved:'Disimpan ✓', deleted:'Dipadam', confirmDelete:'Padam acara ini?', gpsFail:'Lokasi tidak dapat dikesan.',
-    gpsConfirm:(z,a)=>`Zon terdekat dikesan: ${z}, ${a}. Tukar zon waktu solat?`,
+    gpsDetecting:'Mengesan lokasi…', gpsRetry:'Cuba lagi', gpsOpenAppSet:'Buka Tetapan App', gpsOpenLocSet:'Buka Tetapan Lokasi',
+    gpsConfirmTitle:'Zon Waktu Solat Dikesan', gpsUseZone:'Guna zon ini',
+    gpsConfirm:(z,a,st)=>`Zon dikesan: ${st}, ${z}. Guna zon ini?`,
+    gpsUpdated:(st,z)=>`✓ Zon dikemas kini: ${st}, ${z}`,
+    gpsErrDenied:'Kebenaran lokasi ditolak. Benarkan akses lokasi untuk mengesan zon waktu solat terdekat.',
+    gpsErrPermDenied:'Kebenaran lokasi ditolak secara kekal. Buka Tetapan App dan benarkan akses lokasi (Tepat atau Anggaran).',
+    gpsErrPermDeniedWeb:'Kebenaran lokasi disekat oleh pelayar. Benarkan akses lokasi untuk laman ini dalam tetapan pelayar dan cuba lagi.',
+    gpsErrDisabled:'GPS atau Perkhidmatan Lokasi dimatikan. Hidupkan Lokasi telefon untuk mengesan zon terdekat.',
+    gpsErrTimeout:'Carian lokasi tamat masa (timeout) dan tiada lokasi terakhir tersedia. Cuba bergerak ke kawasan terbuka atau pilih zon secara manual.',
+    gpsErrUnmatched:'Koordinat berjaya diperoleh, tetapi tidak dapat dipadankan dengan zon JAKIM Malaysia. Sila pilih negeri dan zon secara manual.',
+    gpsErrUnavailable:'Perkhidmatan lokasi tidak tersedia pada peranti ini. Sila pilih negeri dan zon secara manual.',
+    gpsLastKnownNote:'Menggunakan lokasi terakhir peranti.', gpsApproxNote:'Menggunakan lokasi anggaran.',
     manualInstall:'Android/komputer: buka menu ⋮ atau ikon install pada bar alamat, kemudian pilih “Install app / Tambah ke Skrin Utama”.',
     installHow:'Cara Pasang',
     installIosNote:'iPhone/iPad tiada butang install automatik. Pasang PWA ini melalui menu Kongsi (PWA sahaja — tidak termasuk widget atau azan).',
@@ -3317,7 +3353,18 @@ const I18N = {
     ramadanDay:n=>`Ramadan Day ${n}`, toImsak:'Until Imsak', toBerbuka:'Until Berbuka (Maghrib)',
     ramadanStarts:'Ramadan begins', search:'Search', addEvTitle:'Add Event', editEvTitle:'Edit Event',
     saved:'Saved ✓', deleted:'Deleted', confirmDelete:'Delete this event?', gpsFail:'Could not detect location.',
-    gpsConfirm:(z,a)=>`Nearest zone detected: ${z}, ${a}. Switch prayer zone?`,
+    gpsDetecting:'Detecting location…', gpsRetry:'Try again', gpsOpenAppSet:'Open App Settings', gpsOpenLocSet:'Open Location Settings',
+    gpsConfirmTitle:'Prayer Zone Detected', gpsUseZone:'Use this zone',
+    gpsConfirm:(z,a,st)=>`Zone detected: ${st}, ${z}. Use this zone?`,
+    gpsUpdated:(st,z)=>`✓ Zone updated: ${st}, ${z}`,
+    gpsErrDenied:'Location permission denied. Allow location access to detect your nearest JAKIM zone.',
+    gpsErrPermDenied:'Location permission is permanently denied. Open App Settings and allow location access (Precise or Approximate).',
+    gpsErrPermDeniedWeb:'Location permission is blocked by your browser. Allow location access in site settings and try again.',
+    gpsErrDisabled:'GPS or Location Services are turned off. Turn on device Location to detect your nearest zone.',
+    gpsErrTimeout:'Location request timed out and no recent location was available. Move to a clearer area or pick your zone manually.',
+    gpsErrUnmatched:'Coordinates were received, but could not be matched to any Malaysian JAKIM zone. Please select your state and zone manually.',
+    gpsErrUnavailable:'Location services are unavailable on this device. Please choose your state and zone manually.',
+    gpsLastKnownNote:'Using device last known location.', gpsApproxNote:'Using approximate location.',
     manualInstall:'Android/computer: open the ⋮ menu or the install icon in the address bar, then choose “Install app / Add to Home Screen”.',
     installHow:'How to Install',
     installIosNote:'iPhone/iPad has no automatic install button. Install this PWA through the Share menu (PWA only — excludes widgets and azan).',
@@ -5233,7 +5280,7 @@ function applyLang() {
   $('btnNextMonth').setAttribute('aria-label', t('nextMonth'));
   $('btnDayPrev').setAttribute('aria-label', t('prevDay'));
   $('btnDayNext').setAttribute('aria-label', t('nextDay'));
-  document.querySelectorAll('.drawer-close,[data-close-search],[data-close-day],[data-close-donate],[data-close-event]')
+  document.querySelectorAll('.drawer-close,[data-close-search],[data-close-day],[data-close-donate],[data-close-event],[data-close-gps]')
     .forEach(b => b.setAttribute('aria-label', t('close')));
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
   $('searchInput').placeholder = t('searchPh');
@@ -5606,20 +5653,187 @@ function init() {
     S.notify[key] = e.target.checked; saveSettings(); updateNotifyStatus();
     if (e.target.checked) toast(t('notifyOn'));
   });
-  $('btnGps').onclick = () => {
-    if (!navigator.geolocation) { toast(t('gpsFail')); return; }
-    navigator.geolocation.getCurrentPosition(pos => {
-      const { latitude: la, longitude: lo } = pos.coords;
-      let best = null, bestD = 1e9;
-      for (const z of KM_ZONES) {
-        const d = (z[3]-la)**2 + (z[4]-lo)**2;
-        if (d < bestD) { bestD = d; best = z; }
+  function kmHaversineKm(lat1, lon1, lat2, lon2) {
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  function kmMatchNearestZone(lat, lng) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) {
+      return { ok: false, reason: 'unmatched' };
+    }
+    let best = null, bestKm = Infinity;
+    for (const z of KM_ZONES) {
+      const km = kmHaversineKm(lat, lng, z[3], z[4]);
+      if (km < bestKm) { bestKm = km; best = z; }
+    }
+    if (!best || bestKm > 250) {
+      return { ok: false, reason: 'unmatched', lat, lng, distKm: bestKm };
+    }
+    const st = kmState(best[1]);
+    return {
+      ok: true,
+      zoneCode: best[0],
+      stateCode: best[1],
+      area: best[2],
+      stateNameMs: st[1],
+      stateNameEn: st[2],
+      schoolGroup: st[4],
+      distKm: bestKm
+    };
+  }
+  window.kmMatchNearestZone = kmMatchNearestZone;
+
+  let pendingGpsMatch = null;
+  function closeGpsConfirm() {
+    pendingGpsMatch = null;
+    if ($('gpsConfirmOverlay')) $('gpsConfirmOverlay').hidden = true;
+  }
+  window.closeGpsConfirm = closeGpsConfirm;
+
+  function showGpsFeedback(kind, sourceHint) {
+    const box = $('gpsFeedback');
+    if (!box) return;
+    const isNat = _isNativeApk();
+    let msg = '', cls = 'warn', btns = '';
+    if (kind === 'ok') {
+      cls = 'ok';
+      msg = sourceHint || '';
+    } else if (kind === 'permission_permanently_denied') {
+      cls = 'err';
+      msg = isNat ? t('gpsErrPermDenied') : t('gpsErrPermDeniedWeb');
+      if (isNat) btns = `<button type="button" class="btn btn-primary btn-sm" data-gps-act="app_settings">${t('gpsOpenAppSet')}</button>`;
+      btns += `<button type="button" class="btn btn-ghost btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    } else if (kind === 'permission_denied') {
+      cls = 'warn';
+      msg = t('gpsErrDenied');
+      btns = `<button type="button" class="btn btn-primary btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    } else if (kind === 'location_services_disabled') {
+      cls = 'err';
+      msg = t('gpsErrDisabled');
+      if (isNat) btns = `<button type="button" class="btn btn-primary btn-sm" data-gps-act="loc_settings">${t('gpsOpenLocSet')}</button>`;
+      btns += `<button type="button" class="btn btn-ghost btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    } else if (kind === 'timeout') {
+      cls = 'warn';
+      msg = t('gpsErrTimeout');
+      btns = `<button type="button" class="btn btn-primary btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    } else if (kind === 'unmatched') {
+      cls = 'warn';
+      msg = t('gpsErrUnmatched');
+    } else {
+      cls = 'warn';
+      msg = t('gpsErrUnavailable');
+      btns = `<button type="button" class="btn btn-ghost btn-sm" data-gps-act="retry">${t('gpsRetry')}</button>`;
+    }
+    box.className = 'notify-status gps-feedback ' + cls;
+    box.innerHTML = `<p class="gps-feedback-msg">${esc(msg)}</p>${btns ? `<div class="gps-feedback-actions">${btns}</div>` : ''}`;
+    box.hidden = false;
+  }
+  if ($('gpsFeedback')) {
+    $('gpsFeedback').addEventListener('click', e => {
+      const btn = e.target.closest('[data-gps-act]');
+      if (!btn) return;
+      const act = btn.dataset.gpsAct;
+      if (act === 'retry') runGpsZoneDetection();
+      else if (act === 'app_settings') window._kmOpenAppLocationSettings?.('app');
+      else if (act === 'loc_settings') window._kmOpenAppLocationSettings?.('location');
+    });
+  }
+  document.querySelectorAll('[data-close-gps]').forEach(b => b.onclick = closeGpsConfirm);
+  if ($('gpsConfirmOverlay')) {
+    $('gpsConfirmOverlay').addEventListener('click', e => { if (e.target.id === 'gpsConfirmOverlay') closeGpsConfirm(); });
+  }
+  async function kmApplyDetectedZone(match) {
+    if (!match || !match.ok) return;
+    S.state = match.stateCode;
+    S.zone = match.zoneCode;
+    saveSettings();
+    for (const k of Object.keys(prayerMem)) delete prayerMem[k];
+    buildSettings();
+    renderNav();
+    window._kmSyncNativeLocation?.(S.state, S.zone);
+    go(view, { keepDrawer: true, fromBack: true });
+    const stDisplay = S.lang === 'en' ? match.stateNameEn : match.stateNameMs;
+    showGpsFeedback('ok', t('gpsUpdated')(stDisplay, match.zoneCode));
+    toast(t('gpsUpdated')(stDisplay, match.zoneCode));
+    try {
+      const now = kmNowMYT();
+      await loadPrayerMonth(S.zone, +now.iso.slice(0, 4), +now.iso.slice(5, 7) - 1, true);
+      if (['home', 'prayer', 'ramadan', 'widgets'].includes(view)) go(view, { keepDrawer: true, fromBack: true });
+    } catch (e) {}
+    window.KMWidgetBridge?.sync('immediate');
+  }
+  if ($('btnGpsConfirmApply')) {
+    $('btnGpsConfirmApply').onclick = () => {
+      const match = pendingGpsMatch;
+      closeGpsConfirm();
+      if (match) kmApplyDetectedZone(match);
+    };
+  }
+  function openGpsConfirmModal(match, gpsResult) {
+    pendingGpsMatch = match;
+    const stDisplay = S.lang === 'en' ? match.stateNameEn : match.stateNameMs;
+    $('gpsConfirmMsg').textContent = t('gpsConfirm')(match.zoneCode, match.area, stDisplay);
+    const notes = [];
+    if (gpsResult.source === 'last_known') notes.push(t('gpsLastKnownNote'));
+    else if (gpsResult.precision === 'coarse') notes.push(t('gpsApproxNote'));
+    $('gpsConfirmDetails').innerHTML =
+      `<b>${esc(stDisplay)}</b> · ${t('group')} ${esc(match.schoolGroup)}<br>` +
+      `<b>${esc(match.zoneCode)}</b> — ${esc(match.area)}` +
+      (notes.length ? `<div class="muted small" style="margin-top:6px">${esc(notes.join(' '))}</div>` : '');
+    $('gpsConfirmOverlay').hidden = false;
+  }
+  async function runWebGpsDetection() {
+    if (!navigator.geolocation) return { ok: false, code: 'unavailable' };
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const st = await navigator.permissions.query({ name: 'geolocation' });
+        if (st && st.state === 'denied') return { ok: false, code: 'permission_permanently_denied' };
       }
-      if (best && confirm(t('gpsConfirm')(best[0], best[2]))) {
-        S.zone = best[0]; saveSettings(); buildSettings(); window._kmSyncNativeLocation?.(S.state, S.zone); go(view, { keepDrawer: true, fromBack: true });
+    } catch (e) {}
+    const getWebPos = opts => new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, opts);
+    });
+    try {
+      const pos = await getWebPos({ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+      return { ok: true, latitude: pos.coords.latitude, longitude: pos.coords.longitude, precision: 'web', source: 'web' };
+    } catch (err) {
+      if (err && err.code === 1) return { ok: false, code: 'permission_denied' };
+      if (err && err.code === 2) return { ok: false, code: 'location_services_disabled' };
+      if (err && err.code === 3) return { ok: false, code: 'timeout' };
+      return { ok: false, code: 'unavailable' };
+    }
+  }
+  async function runGpsZoneDetection() {
+    const btn = $('btnGps');
+    const lbl = btn ? btn.querySelector('[data-i18n="gps"]') : null;
+    if (btn) btn.disabled = true;
+    if (lbl) lbl.textContent = t('gpsDetecting');
+    if ($('gpsFeedback')) $('gpsFeedback').hidden = true;
+    try {
+      const gpsRes = _isNativeApk()
+        ? (typeof window._kmDetectNativeGps === 'function'
+            ? await window._kmDetectNativeGps()
+            : { ok: false, code: 'unavailable' })
+        : await runWebGpsDetection();
+      if (!gpsRes || !gpsRes.ok) {
+        const code = (gpsRes && gpsRes.code) || 'unavailable';
+        showGpsFeedback(code);
+        return;
       }
-    }, () => toast(t('gpsFail')), { timeout: 10000 });
-  };
+      const match = kmMatchNearestZone(gpsRes.latitude, gpsRes.longitude);
+      if (!match.ok) {
+        showGpsFeedback('unmatched');
+        return;
+      }
+      openGpsConfirmModal(match, gpsRes);
+    } finally {
+      if (btn) btn.disabled = false;
+      if (lbl) lbl.textContent = t('gps');
+    }
+  }
+  $('btnGps').onclick = () => { runGpsZoneDetection(); };
   /* search */
   $('btnSearch').onclick = () => { $('searchOverlay').hidden = false;
     setTimeout(() => $('searchInput').focus(), 50); };
@@ -5672,7 +5886,7 @@ function init() {
         e.target.matches('[data-shortcut][role="button"]')) {
       e.preventDefault(); e.target.click(); return;
     }
-    if (e.key === 'Escape') { closeDayPopup(); closeDonate(); closeDrawers(); $('searchOverlay').hidden = true; }
+    if (e.key === 'Escape') { closeDayPopup(); closeDonate(); closeGpsConfirm(); closeDrawers(); $('searchOverlay').hidden = true; }
     if (!$('dayOverlay').hidden && popupDate) {
       if (e.key === 'ArrowLeft') openDayPopup(kmAddDays(popupDate, -1));
       if (e.key === 'ArrowRight') openDayPopup(kmAddDays(popupDate, 1));
@@ -5786,535 +6000,6 @@ function init() {
 if (typeof document !== 'undefined' && document.getElementById('appMain')) {
   document.addEventListener('DOMContentLoaded', init);
 }
-
-</script>
-<script>
-/* KALENDAR MALAYSIA, native widget bridge.
-   Payday (Hari Gaji) is intentionally NOT included in widget data.
-   Injected only into the Capacitor copy of the PWA (see scripts/sync-pwa.mjs).
-   In a normal browser it is inert except for KMWidgetBridge.buildSnapshot(),
-   which is used by tests. It never changes app behaviour or storage keys. */
-(function () {
-  'use strict';
-  var MONTHS_MS = ['Januari','Februari','Mac','April','Mei','Jun','Julai',
-    'Ogos','September','Oktober','November','Disember'];
-  var MONTHS_EN = ['January','February','March','April','May','June','July',
-    'August','September','October','November','December'];
-  var DAYS_MS = ['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
-  var DAYS_EN = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  var CATS = ['federal','state','school','islamic','cultural','personal'];
-
-  function catOf(e) {
-    if (e.type === 'federal') return 'federal';
-    if (['state','special','replacement'].indexOf(e.type) >= 0) return 'state';
-    if (e.type === 'school') return 'school';
-    if (e.type === 'personal') return 'personal';
-    if (e.cat === 'islamic') return 'islamic';
-    return 'cultural';
-  }
-  function personalOn(iso) {
-    var out = [];
-    (personal || []).forEach(function (ev) {
-      kmPersonalOccurrences(ev, iso, iso).forEach(function (o) {
-        out.push({ title: ev.title, category: 'personal',
-                   start: o.start, end: o.end, startTime: ev.startTime || null });
-      });
-    });
-    return out;
-  }
-  function prayerSnapshot(today) {
-    var days = [], updatedAt = null, source = 'none';
-    for (var i = 0; i < 14; i++) {
-      var iso = kmAddDays(today, i);
-      var key = 'prayer_' + S.zone + '_' + iso.slice(0, 7);
-      var rec = store.get(key, null);
-      if (!rec || !rec.days || !rec.days[iso]) continue;
-      var d = rec.days[iso];
-      if (!d.fajr || !d.dhuhr || !d.asr || !d.maghrib || !d.isha) continue;
-      days.push({ date: iso, imsak: d.imsak || undefined, fajr: d.fajr,
-        syuruk: d.syuruk || undefined, dhuha: d.dhuha || undefined,
-        dhuhr: d.dhuhr, asr: d.asr, maghrib: d.maghrib, isha: d.isha,
-        hijri: d.hijri || undefined });
-      if (rec.fetchedAt && (!updatedAt || rec.fetchedAt > updatedAt)) {
-        updatedAt = rec.fetchedAt;
-        source = rec.source === 'live' ? 'live' : 'cache';
-      }
-    }
-    return { days: days, updatedAt: updatedAt,
-             source: days.length ? source : 'none' };
-  }
-
-  function buildSnapshot() {
-    var now = kmNowMYT();
-    var today = now.iso;
-    var st = kmState(S.state), zn = kmZone(S.zone);
-    var hijri = kmHijri(today);
-    var officialToday = kmEventsOn(today, S.state);
-    var eventsToday = officialToday.map(function (e) {
-      return { title: S.lang === 'en' ? e.titleEn : e.titleMs,
-               category: catOf(e), start: e.date, end: e.end };
-    }).concat(personalOn(today).map(function (e) {
-      return { title: e.title, category: 'personal', start: e.start, end: e.end };
-    }));
-
-    /* Month grid: 42 cells, Monday-first, markers per category. */
-    var y = +today.slice(0, 4), m = +today.slice(5, 7) - 1;
-    var first = y + '-' + String(m + 1).padStart(2, '0') + '-01';
-    var lead = (kmDow(first) + 6) % 7;
-    var gridStart = kmAddDays(first, -lead);
-    var gridEnd = kmAddDays(gridStart, 41);
-    var rangeEvents = kmEventsBetween(gridStart, gridEnd, S.state);
-    var days = [];
-    for (var i = 0; i < 42; i++) {
-      var iso = kmAddDays(gridStart, i);
-      var markers = [];
-      rangeEvents.forEach(function (e) {
-        if (e.date <= iso && iso <= e.end) {
-          var c = catOf(e);
-          if (markers.indexOf(c) < 0) markers.push(c);
-        }
-      });
-      if (personalOn(iso).length && markers.indexOf('personal') < 0) {
-        markers.push('personal');
-      }
-      markers.sort(function (a, b) { return CATS.indexOf(a) - CATS.indexOf(b); });
-      days.push({ date: iso, day: +iso.slice(8, 10),
-                  inMonth: +iso.slice(5, 7) - 1 === m,
-                  isToday: iso === today, markers: markers });
-    }
-
-    var upcoming = kmAllOfficial().filter(function (e) {
-      return e.states.indexOf(S.state) >= 0 && e.end >= today;
-    });
-    function daysUntil(e) { return Math.max(0, kmDiffDays(today, e.date)); }
-    var holidays = upcoming.filter(function (e) {
-      return ['federal','state','special','replacement'].indexOf(e.type) >= 0;
-    }).slice(0, 5).map(function (e) {
-      return { title: S.lang === 'en' ? e.titleEn : e.titleMs,
-        date: e.date, end: e.end, daysUntil: daysUntil(e),
-        weekdayMs: DAYS_MS[kmDow(e.date)], weekdayEn: DAYS_EN[kmDow(e.date)],
-        scope: e.type === 'federal' ? 'federal' : 'state',
-        states: e.states.slice() };
-    });
-    var school = upcoming.filter(function (e) { return e.type === 'school'; })
-      .slice(0, 3).map(function (e) {
-        return { title: S.lang === 'en' ? e.titleEn : e.titleMs,
-          date: e.date, end: e.end, daysUntil: daysUntil(e), group: st[4] };
-      });
-    var personalUpcoming = [];
-    (personal || []).forEach(function (ev) {
-      kmPersonalOccurrences(ev, today, kmAddDays(today, 60)).forEach(function (o) {
-        personalUpcoming.push({ title: ev.title, date: o.start,
-                                startTime: ev.startTime || null });
-      });
-    });
-    personalUpcoming.sort(function (a, b) { return a.date.localeCompare(b.date); });
-
-    var prayer = prayerSnapshot(today);
-    var pAll = (typeof store !== 'undefined' ? store.get('planner', {}) : {}) || {};
-    var pDay = pAll[today] || { tasks: [], note: '' };
-    var pRank = { high: 0, medium: 1, low: 2 };
-    var pTasks = (Array.isArray(pDay.tasks) ? pDay.tasks : []).slice().sort(function (a, b) {
-      if (!!a.done !== !!b.done) return a.done ? 1 : -1;
-      if (a.startHour && b.startHour && a.startHour !== b.startHour) {
-        return a.startHour.localeCompare(b.startHour);
-      }
-      var pa = pRank[a.priority] != null ? pRank[a.priority] : 1;
-      var pb = pRank[b.priority] != null ? pRank[b.priority] : 1;
-      return pa !== pb ? pa - pb : (a.createdAt || 0) - (b.createdAt || 0);
-    });
-    var pCompleted = pTasks.filter(function (x) { return !!x.done; }).length;
-    var pNote = typeof pDay.note === 'string' ? pDay.note.trim() : '';
-    var generatedAt = new Date().toISOString();
-    return {
-      schemaVersion: 1,
-      generatedAt: generatedAt,
-      timezone: 'Asia/Kuala_Lumpur',
-      language: S.lang === 'en' ? 'en' : 'ms',
-      theme: ['light','dark','system'].indexOf(S.theme) >= 0 ? S.theme : 'system',
-      location: { stateCode: st[0], stateName: S.lang === 'en' ? st[2] : st[1],
-                  zoneCode: zn[0], zoneName: zn[2], schoolGroup: st[4] },
-      today: {
-        date: today,
-        weekdayMs: DAYS_MS[kmDow(today)], weekdayEn: DAYS_EN[kmDow(today)],
-        hijri: { day: hijri.d, month: hijri.m,
-                 monthNameMs: KM_HIJRI_MONTHS_MS[hijri.m - 1],
-                 monthNameEn: KM_HIJRI_MONTHS_EN[hijri.m - 1],
-                 year: hijri.y,
-                 labelMs: kmHijriLabel(hijri, 'ms'),
-                 labelEn: kmHijriLabel(hijri, 'en') },
-        isPublicHoliday: officialToday.some(function (e) { return e.type === 'federal'; }),
-        isStateHoliday: officialToday.some(function (e) {
-          return ['state','special','replacement'].indexOf(e.type) >= 0; }),
-        isSchoolBreak: officialToday.some(function (e) { return e.type === 'school'; }),
-        events: eventsToday
-      },
-      prayerDays: prayer.days,
-      month: { year: y, month: m + 1, nameMs: MONTHS_MS[m], nameEn: MONTHS_EN[m],
-               days: days },
-      upcomingHolidays: holidays,
-      upcomingSchoolBreaks: school,
-      personalUpcoming: personalUpcoming.slice(0, 5),
-      planner: {
-        date: today,
-        total: pTasks.length,
-        completed: pCompleted,
-        tasks: pTasks.slice(0, 6).map(function (tk) {
-          var rawTitle = String(tk.title || '');
-          return {
-            id: String(tk.id || ''),
-            title: tk.startHour ? (tk.startHour + ' · ' + rawTitle) : rawTitle,
-            category: ['work','personal','ibadah'].indexOf(tk.category) >= 0 ? tk.category : 'personal',
-            priority: ['high','medium','low'].indexOf(tk.priority) >= 0 ? tk.priority : 'medium',
-            done: !!tk.done
-          };
-        }),
-        notePreview: pNote ? pNote.slice(0, 120) : undefined
-      },
-      status: { lastUpdatedAt: generatedAt, prayerUpdatedAt: prayer.updatedAt,
-                prayerSource: prayer.source, prayerZone: S.zone },
-      notify: {
-        fajr: !!(S.notify && S.notify.fajr),
-        dhuhr: !!(S.notify && S.notify.dhuhr),
-        asr: !!(S.notify && S.notify.asr),
-        maghrib: !!(S.notify && S.notify.maghrib),
-        isha: !!(S.notify && S.notify.isha)
-      }
-    };
-  }
-
-  function isNative() {
-    return !!(window.Capacitor && window.Capacitor.isNativePlatform &&
-              window.Capacitor.isNativePlatform());
-  }
-  var timer = null;
-  function sync(reason) {
-    if (!isNative()) return Promise.resolve(false);
-    clearTimeout(timer);
-    return new Promise(function (resolve) {
-      timer = setTimeout(function () {
-        try {
-          var json = JSON.stringify(buildSnapshot());
-          window.Capacitor.Plugins.KalendarWidget.syncData({ json: json })
-            .then(function () { resolve(true); })
-            .catch(function () { resolve(false); });
-        } catch (e) { resolve(false); }
-      }, reason === 'immediate' ? 0 : 400);
-    });
-  }
-
-  /* Any write to settings/events/prayer cache refreshes the widgets.
-     This wraps the app's single storage path; keys and values unchanged. */
-  var origSet = store.set.bind(store);
-  store.set = function (k, v) {
-    origSet(k, v);
-    if (k === 'settings' || k === 'events' || k === 'planner' || k.indexOf('prayer_') === 0) {
-      sync('store:' + k);
-    }
-  };
-
-  function openView(url) {
-    try {
-      var view = '';
-      try {
-        var u = new URL(url);
-        view = u.searchParams.get('view') ||
-          (u.protocol === 'kalendar:' ? u.hostname || u.pathname.replace(/\//g, '') : '');
-      } catch (_) {}
-      if (!view && typeof url === 'string') {
-        var m = url.match(/^kalendar:\/\/([a-zA-Z0-9_-]+)/i);
-        if (m) view = m[1];
-      }
-      if (['home','calendar','agenda','holidays','school','prayer',
-           'ramadan','events','planner','widgets','more','settings'].indexOf(view) >= 0) {
-        if (typeof go === 'function') go(view);
-      }
-    } catch (e) {}
-  }
-
-  function hydratePrayerCacheFromSnapshot(rawJson) {
-    if (!rawJson) return false;
-    try {
-      var snap = JSON.parse(rawJson);
-      var days = snap && Array.isArray(snap.prayerDays) ? snap.prayerDays : [];
-      var zone = (snap && snap.location && snap.location.zoneCode) || (S && S.zone);
-      if (!days.length || !zone) return false;
-      var updatedAt = (snap.status && snap.status.prayerUpdatedAt) || snap.generatedAt || new Date().toISOString();
-      var byMonth = {};
-      days.forEach(function (d) {
-        if (!d || !d.date || !d.fajr || !d.dhuhr || !d.asr || !d.maghrib || !d.isha) return;
-        var ym = d.date.slice(0, 7);
-        if (!byMonth[ym]) byMonth[ym] = {};
-        byMonth[ym][d.date] = {
-          date: d.date,
-          imsak: d.imsak || null,
-          fajr: d.fajr,
-          syuruk: d.syuruk || null,
-          dhuha: d.dhuha || null,
-          dhuhr: d.dhuhr,
-          asr: d.asr,
-          maghrib: d.maghrib,
-          isha: d.isha,
-          hijri: d.hijri || null
-        };
-      });
-      var imported = false;
-      Object.keys(byMonth).forEach(function (ym) {
-        var key = 'prayer_' + zone + '_' + ym;
-        var existing = store.get(key, null);
-        var existingCount = existing && existing.days ? Object.keys(existing.days).length : 0;
-        var newDays = byMonth[ym];
-        var newCount = Object.keys(newDays).length;
-        if (!existing || existing.source !== 'live' || newCount > existingCount) {
-          var mergedDays = Object.assign({}, (existing && existing.days) || {}, newDays);
-          store.set(key, {
-            zone: zone,
-            days: mergedDays,
-            fetchedAt: updatedAt,
-            source: (snap.status && snap.status.prayerSource) || 'cache',
-            error: null
-          });
-          imported = true;
-        }
-      });
-      return imported;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function refreshNativeSettingsCard() {
-    var sec = document.getElementById('nativeAndroidSection');
-    if (sec) sec.hidden = false;
-    var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
-    if (!plugin || typeof plugin.getNativeSettings !== 'function') return Promise.resolve();
-    return plugin.getNativeSettings().then(function (ns) {
-      if (!ns) return;
-      var glassSub = document.getElementById('nativeGlassSub');
-      if (glassSub) {
-        var modeLabel = ns.glassMode === 'cerah' ? 'Mod Cerah'
-          : ns.glassMode === 'gelap' ? 'Mod Gelap'
-          : ns.glassMode === 'tersuai' ? 'Mod Tersuai' : 'Mod Auto (ikut telefon)';
-        glassSub.textContent = modeLabel + ' · Warna, kelegapan & pratonton langsung widget';
-      }
-      var azanSub = document.getElementById('nativeAzanSub');
-      if (azanSub) {
-        if (!ns.azanEnabled) {
-          azanSub.textContent = 'Azan dimatikan · Tekan untuk aktifkan & semak kebenaran';
-        } else if (ns.missingPermissionsCount > 0) {
-          azanSub.textContent = 'Azan aktif · ' + ns.missingPermissionsCount + ' kebenaran perlu perhatian';
-        } else if (ns.azanNextLabel) {
-          azanSub.textContent = 'Azan aktif · ' + ns.azanNextLabel;
-        } else {
-          azanSub.textContent = 'Azan aktif · Kebenaran asas sedia';
-        }
-      }
-      var audioSub = document.getElementById('nativeAudioSub');
-      if (audioSub && ns.audioSummary) {
-        audioSub.textContent = ns.audioSummary;
-      }
-      var changedLoc = false;
-      if (typeof S !== 'undefined' && ns.stateCode && ns.zoneCode) {
-        if (S.state !== ns.stateCode || S.zone !== ns.zoneCode) {
-          S.state = ns.stateCode;
-          S.zone = ns.zoneCode;
-          if (typeof saveSettings === 'function') saveSettings();
-          changedLoc = true;
-        }
-      }
-      if (changedLoc) {
-        if (typeof buildSettings === 'function') buildSettings();
-        if (typeof renderNav === 'function') renderNav();
-        if (typeof go === 'function' && typeof view !== 'undefined') go(view, { keepDrawer: true, fromBack: true });
-      }
-    }).catch(function () {});
-  }
-
-  window._kmRefreshNativeSettingsCard = refreshNativeSettingsCard;
-
-  if (isNative()) {
-    var plugin = window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
-
-    /* Expose native location writer so WebView zone/state dropdowns update Android widgets & azan alarms too. */
-    window._kmSyncNativeLocation = function (stateCode, zoneCode) {
-      if (plugin && typeof plugin.setLocation === 'function') {
-        plugin.setLocation({ stateCode: stateCode, zoneCode: zoneCode }).catch(function () {});
-      }
-    };
-
-    /* Native Android prayer notification bridge (replaces web Notification API
-       so reminders fire via AlarmManager even when the app is closed). */
-    if (plugin && plugin.requestNotificationPermission && plugin.getNotificationStatus) {
-      window.ensureNotifyPermission = function () {
-        return plugin.requestNotificationPermission()
-          .then(function (r) {
-            if (!r || !r.granted) {
-              if (typeof toast === 'function' && typeof t === 'function') toast(t('notifyDenied'));
-            }
-            if (typeof window.updateNotifyStatus === 'function') window.updateNotifyStatus();
-            return !!(r && r.granted);
-          })
-          .catch(function () { return false; });
-      };
-
-      window.updateNotifyStatus = function () {
-        var el = document.getElementById('notifyStatus');
-        if (!el) return;
-        plugin.getNotificationStatus().then(function (st) {
-          var en = S && S.lang === 'en';
-          if (st && st.granted) {
-            el.className = 'notify-status ok';
-            if (st.exactAlarm === false) {
-              el.textContent = en
-                ? 'Status: native reminders enabled (approximate timing unless exact alarms are allowed in Android settings).'
-                : 'Status: peringatan natif aktif (masa anggaran kecuali penggera tepat dibenarkan dalam tetapan Android).';
-            } else {
-              el.textContent = en
-                ? 'Status: native prayer reminders enabled (works even when the app is closed).'
-                : 'Status: peringatan waktu solat natif aktif (berfungsi walaupun aplikasi ditutup).';
-            }
-          } else {
-            el.className = 'notify-status warn';
-            el.textContent = en
-              ? 'Status: notification permission not granted. Enable a prayer reminder below to allow native notifications.'
-              : 'Status: kebenaran notifikasi belum diberikan. Hidupkan mana-mana peringatan di bawah untuk membenarkan notifikasi natif.';
-          }
-        }).catch(function () {});
-      };
-
-      /* Suppress duplicate web Notification popups when native AlarmManager handles prayer reminders. */
-      window.notify = function () {};
-    }
-
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) {
-        refreshNativeSettingsCard();
-        sync('resume');
-      }
-    });
-    window.addEventListener('online', function () { sync('online'); });
-
-    /* Restrict external navigation inside WebView to system browser. */
-    document.addEventListener('click', function (ev) {
-      var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
-      if (!a) return;
-      var href = a.getAttribute('href') || '';
-      if (/^(https?:|mailto:|tel:)/i.test(href) && plugin && plugin.openExternalUrl) {
-        ev.preventDefault();
-        plugin.openExternalUrl({ url: href }).catch(function () {});
-      }
-    }, true);
-
-    var App = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-    if (App) {
-      App.addListener('appUrlOpen', function (e) { openView(e.url); });
-      App.addListener('backButton', function () {
-        var eventOv = document.getElementById('eventOverlay');
-        if (eventOv && !eventOv.hidden && typeof closeEventForm === 'function') {
-          closeEventForm(); return;
-        }
-        var donateOv = document.getElementById('donateOverlay');
-        if (donateOv && !donateOv.hidden && typeof closeDonate === 'function') {
-          closeDonate(); return;
-        }
-        var searchOv = document.getElementById('searchOverlay');
-        if (searchOv && !searchOv.hidden) {
-          searchOv.hidden = true; return;
-        }
-        var dayOv = document.getElementById('dayOverlay');
-        if (dayOv && !dayOv.hidden && typeof closeDayPopup === 'function') {
-          closeDayPopup(); return;
-        }
-        var drawer = document.querySelector('.drawer.open, .modal.open, dialog[open]');
-        if (drawer) {
-          if (typeof closeDrawers === 'function') { closeDrawers(); return; }
-          var closeBtn = drawer.querySelector('[data-close], .close-btn, .drawer-close');
-          if (closeBtn) { closeBtn.click(); return; }
-        }
-        var stack = window._kmViewStack;
-        if (Array.isArray(stack) && stack.length > 1 && typeof go === 'function') {
-          stack.pop();
-          var prev = stack[stack.length - 1] || 'calendar';
-          go(prev, { fromBack: true });
-          return;
-        }
-        var curView = (document.body && document.body.dataset && document.body.dataset.view) || (typeof view !== 'undefined' ? view : '');
-        if (typeof go === 'function' && curView && curView !== 'calendar') {
-          window._kmViewStack = ['calendar'];
-          go('calendar', { fromBack: true });
-          return;
-        }
-        if (App.exitApp) App.exitApp();
-      });
-      if (App.getLaunchUrl) {
-        App.getLaunchUrl().then(function (r) { if (r && r.url) openView(r.url); })
-          .catch(function () {});
-      }
-    }
-    /* Mark native APK as installed so PWA install banners and "Cara Pasang" never appear. */
-    window.isInstalledApp = function () { return true; };
-    function applyNativeAppInfo() {
-      var banner = document.getElementById('installBanner');
-      if (banner) banner.hidden = true;
-      var btn1 = document.getElementById('btnInstall');
-      if (btn1) btn1.hidden = true;
-      var btn2 = document.getElementById('btnInstall2');
-      if (btn2) btn2.hidden = true;
-      var androidBtn = document.getElementById('btnAndroidApp');
-      if (androidBtn) androidBtn.hidden = true;
-      var manual = document.getElementById('installManual');
-      if (manual) manual.hidden = true;
-      var natSec = document.getElementById('nativeAndroidSection');
-      if (natSec) natSec.hidden = false;
-
-      var appStatus = document.getElementById('appStatus');
-      if (!appStatus) return;
-      var en = S && S.lang === 'en';
-      var fallbackVer = (typeof KM_META !== 'undefined' && KM_META.version) ? KM_META.version : '1.3.1';
-      var setLabel = function (ver, code) {
-        var buildText = code ? ' (Build ' + code + ')' : '';
-        appStatus.textContent = en
-          ? 'Standalone Android app. KALENDAR MALAYSIA v' + ver + buildText + '.'
-          : 'Aplikasi Android standalone. KALENDAR MALAYSIA v' + ver + buildText + '.';
-      };
-      if (plugin && plugin.getAppInfo) {
-        plugin.getAppInfo()
-          .then(function (info) { setLabel(info.versionName || fallbackVer, info.versionCode); })
-          .catch(function () { setLabel(fallbackVer, null); });
-      } else {
-        setLabel(fallbackVer, null);
-      }
-    }
-    var origUpdateInstallUI = window.updateInstallUI;
-    window.updateInstallUI = function () {
-      if (typeof origUpdateInstallUI === 'function') origUpdateInstallUI();
-      applyNativeAppInfo();
-    };
-    applyNativeAppInfo();
-
-    /* Hydrate cached native location & prayer snapshot (offline resilience), then push fresh snapshot. */
-    Promise.resolve()
-      .then(function () { return refreshNativeSettingsCard(); })
-      .then(function () {
-        if (plugin && typeof plugin.getData === 'function') {
-          return plugin.getData().then(function (res) {
-            if (res && res.json && hydratePrayerCacheFromSnapshot(res.json)) {
-              if (typeof go === 'function' && typeof view !== 'undefined' &&
-                  ['prayer', 'ramadan', 'home', 'widgets'].indexOf(view) >= 0) {
-                go(view, { keepDrawer: true, fromBack: true });
-              }
-            }
-          }).catch(function () {});
-        }
-      })
-      .finally(function () {
-        setTimeout(function () { sync('immediate'); }, 900);
-      });
-  }
-
-  window.KMWidgetBridge = { buildSnapshot: buildSnapshot, sync: sync,
-                            isNative: isNative, openView: openView };
-})();
 
 </script>
 </body>

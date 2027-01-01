@@ -6,11 +6,12 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node scripts/sync-pwa.mjs pwa-source && npm run validate:sample",
-    "lint": "node --check server.js && node scripts/validate-snapshot.mjs src/widget-data.sample.json",
+    "build": "node scripts/sync-pwa.mjs pwa-source && npm run validate:sample && npm run validate:gps",
+    "lint": "node --check server.js && node scripts/validate-snapshot.mjs src/widget-data.sample.json && npm run validate:gps",
     "sync:pwa": "node scripts/sync-pwa.mjs pwa-source",
     "install:native": "node scripts/install-native.mjs",
     "validate:sample": "node scripts/validate-snapshot.mjs src/widget-data.sample.json",
+    "validate:gps": "node scripts/validate-gps-regression.mjs",
     "cap:sync": "npm run sync:pwa && npx cap sync",
     "android": "npm run cap:sync && npx cap open android",
     "ios": "npm run cap:sync && npx cap open ios"
@@ -19,6 +20,7 @@
     "@capacitor/android": "^6.2.0",
     "@capacitor/app": "^6.0.1",
     "@capacitor/core": "^6.2.0",
+    "@capacitor/geolocation": "6.1.1",
     "@capacitor/ios": "^6.2.0",
     "express": "^5.3.0"
   },

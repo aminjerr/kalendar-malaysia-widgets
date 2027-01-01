@@ -30,3 +30,15 @@ deep link, dark mode, iPad layout.
 6. Selepas waktu solat berlalu, solat seterusnya mesti beralih
    (Android <=30 minit atau sync app; iOS pada timeline entry).
 7. PWA GitHub Pages masih berfungsi seperti sebelum ini.
+
+## Senarai semak regresi GPS & Kebenaran Lokasi (wajib sebelum release APK)
+1. Pastikan `npm run validate:gps` lulus dan `@capacitor/geolocation` tersenarai dalam `assets/capacitor.plugins.json` APK.
+2. Fresh install: buka **Tetapan > Lokasi > Kesan zon terdekat (GPS)** dan benarkan **Lokasi Tepat (Precise)** → zon padan disahkan, Negeri/Zon/Sekolah/Waktu Solat/Widget/Azan dikemas kini.
+3. Fresh install: benarkan **Lokasi Anggaran (Approximate)** sahaja → fungsi masih berjaya menggunakan coarse/last-known location.
+4. Tolak permission sekali → mesej khusus *"Kebenaran lokasi ditolak"* dipaparkan (bukan toast umum).
+5. Tolak permission kekal (*Don't ask again*) → mesej khusus + butang **Buka Tetapan App** berfungsi.
+6. Matikan Location Services (GPS) → mesej khusus *"GPS / Perkhidmatan Lokasi dimatikan"* + butang **Buka Tetapan Lokasi** berfungsi.
+7. Koordinat ujian Shah Alam `(3.0738, 101.5183)` mencadangkan **Selangor, SGR01**.
+8. Naik taraf APK tanpa uninstall → tetapan lokasi lama kekal dan tidak ditindih kembali ke lalai.
+9. Uji butang **Kesan zon terdekat (GPS)** dalam pelayar PWA web → aliran PWA kekal berfungsi.
+
