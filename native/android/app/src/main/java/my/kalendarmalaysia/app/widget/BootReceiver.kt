@@ -6,10 +6,11 @@ import android.content.Intent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import my.kalendarmalaysia.app.planner.PlannerNotificationScheduler
 
 /**
- * Restores WorkManager sync, Glance widgets, and prayer-time alarms after
- * device reboot, app update, or system clock/timezone changes.
+ * Restores WorkManager sync, Glance widgets, prayer-time alarms, and Planner
+ * reminder/morning-summary alarms after device reboot, app update, or system clock/timezone changes.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -31,6 +32,7 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 WidgetRefreshManager.updateAll(context)
                 PrayerNotificationScheduler.reschedule(context)
+                PlannerNotificationScheduler.rescheduleAll(context)
             } finally {
                 pendingResult.finish()
             }

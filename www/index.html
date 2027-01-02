@@ -7856,6 +7856,8 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
       personalUpcoming: personalUpcoming.slice(0, 5),
       planner: pPayload.planner,
       plannerRaw: pPayload.plannerRaw,
+      plannerReminders: buildPlannerReminders(today, pPayload.pAll),
+      dailyDigest: buildDailyDigest(today),
       status: { lastUpdatedAt: stamp.generatedAt, prayerUpdatedAt: prayer.updatedAt,
                 prayerSource: prayer.source, prayerZone: S.zone },
       notify: {
@@ -7986,7 +7988,125 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
         }),
         notePreview: pNote ? pNote.slice(0, 120) : undefined
       },
-      plannerRaw: pRawCompact
+      plannerRaw: pRawCompact,
+      pAll: pAll
+    };
+  }
+
+  function normReminderTime(val) {
+    if (typeof plNormalizeTime === 'function') return plNormalizeTime(val);
+    var m = String(val || '').match(/^(\d{2}:\d{2})/);
+    return m ? m[1] : '';
+  }
+
+  function subtractMinutesHm(isoDate, hm, minutes) {
+    var parts = hm.split(':');
+    var totalMin = (+parts[0]) * 60 + (+parts[1]) - minutes;
+    var dayOffset = 0;
+    while (totalMin < 0) {
+      totalMin += 1440;
+      dayOffset -= 1;
+    }
+    var outIso = dayOffset === 0 ? isoDate : kmAddDays(isoDate, dayOffset);
+    var hh = String(Math.floor(totalMin / 60)).padStart(2, '0');
+    var mm = String(totalMin % 60).padStart(2, '0');
+    return outIso + 'T' + hh + ':' + mm;
+  }
+
+  function buildPlannerReminders(today, pAllArg) {
+    var pAll = pAllArg || ((typeof store !== 'undefined' ? store.get('planner', {}) : {}) || {});
+    var nowParts = typeof kmNowMYT === 'function' ? kmNowMYT() : null;
+    var nowKey = nowParts && nowParts.iso && nowParts.time
+      ? (nowParts.iso + 'T' + String(nowParts.time).slice(0, 5))
+      : '';
+    var reminders = [];
+    for (var offset = -1; offset <= 35; offset++) {
+      var iso = kmAddDays(today, offset);
+      var resolved = (typeof plTasksForDate === 'function')
+        ? (plTasksForDate(iso) || [])
+        : resolvePlannerTasksFallback(pAll, iso, normReminderTime);
+      resolved.forEach(function (tk) {
+        if (!tk || !tk.id) return;
+        var kind = String(tk.kind || 'task').toLowerCase();
+        if (kind !== 'task' && kind !== 'event' && kind !== 'birthday') return; // Never notify for notes
+        var time = normReminderTime(tk.time != null ? tk.time : tk.startHour);
+        var done = !!tk.done;
+        var reminderAt = null;
+        if (!done) {
+          if (kind === 'task') {
+            reminderAt = time ? (iso + 'T' + time) : null; // Untimed task: no notification
+          } else if (kind === 'event') {
+            if (time) {
+              var leadAt = subtractMinutesHm(iso, time, 15);
+              var startAt = iso + 'T' + time;
+              reminderAt = (nowKey && leadAt <= nowKey && startAt > nowKey) ? startAt : leadAt;
+            } else {
+              reminderAt = iso + 'T09:00';
+            }
+          } else if (kind === 'birthday') {
+            reminderAt = iso + 'T09:00';
+          }
+        }
+        reminders.push({
+          id: String(tk.id),
+          kind: kind,
+          title: String(tk.title || '').trim() || (kind === 'event' ? 'Acara' : kind === 'birthday' ? 'Hari Jadi' : 'Tugasan'),
+          date: iso,
+          time: time,
+          originIso: String(tk._originIso || iso),
+          isRepeatInstance: !!tk._isRepeatInstance,
+          repeat: String(tk.repeat || 'none'),
+          reminderAt: reminderAt,
+          done: done
+        });
+      });
+    }
+    return reminders;
+  }
+
+  /* Morning summary digest (35+ days ahead) kept strictly separate from widget fields
+     so Payday (Hari Gaji) remains excluded from home screen widgets.
+     Reuses exact app holiday (kmEventsOn) and salary (kmSalaryDatesBetween) logic. */
+  function buildDailyDigest(today) {
+    var startIso = kmAddDays(today, -1);
+    var endIso = kmAddDays(today, 35);
+    var stateCode = (typeof S !== 'undefined' && S && S.state) ? S.state : 'KUL';
+    var paydaySet = {};
+    if (typeof S !== 'undefined' && S && S.salary && S.salary.enabled && typeof kmSalaryDatesBetween === 'function') {
+      try {
+        var payDates = kmSalaryDatesBetween(S.salary, startIso, endIso, stateCode) || [];
+        payDates.forEach(function (d) { paydaySet[d] = true; });
+      } catch (_) {}
+    }
+    var days = {};
+    for (var offset = -1; offset <= 35; offset++) {
+      var iso = kmAddDays(today, offset);
+      var holidays = [];
+      if (typeof kmEventsOn === 'function') {
+        var evs = kmEventsOn(iso, stateCode) || [];
+        evs.forEach(function (e) {
+          if (!e) return;
+          if (['federal', 'state', 'special', 'replacement'].indexOf(e.type) < 0) return;
+          var isFederal = e.type === 'federal';
+          holidays.push({
+            title: String(e.titleMs || e.titleEn || '').trim(),
+            scope: isFederal ? 'federal' : 'state',
+            scopeLabel: isFederal ? 'Cuti Umum' : 'Cuti Negeri'
+          });
+        });
+      }
+      var isPayday = !!paydaySet[iso];
+      if (holidays.length || isPayday) {
+        days[iso] = {
+          holidays: holidays,
+          isPayday: isPayday
+        };
+      }
+    }
+    return {
+      updatedAt: Date.now(),
+      stateCode: stateCode,
+      days: days
     };
   }
 
@@ -8002,7 +8122,9 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
       timezone: 'Asia/Kuala_Lumpur',
       language: S.lang === 'en' ? 'en' : 'ms',
       planner: pPayload.planner,
-      plannerRaw: pPayload.plannerRaw
+      plannerRaw: pPayload.plannerRaw,
+      plannerReminders: buildPlannerReminders(today, pPayload.pAll),
+      dailyDigest: buildDailyDigest(today)
     };
   }
 
@@ -8193,6 +8315,17 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
     if (typeof plannerResetScroll !== 'undefined') plannerResetScroll = true;
   }
 
+  function applyCalendarLaunchDate(dateParam) {
+    var target = (!dateParam || dateParam === 'today')
+      ? (typeof todayMYT === 'function' ? todayMYT() : '')
+      : String(dateParam);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) return;
+    if (typeof selectedDate !== 'undefined') selectedDate = target;
+    if (typeof calCursor !== 'undefined') {
+      calCursor = { y: +target.slice(0, 4), m: +target.slice(5, 7) - 1 };
+    }
+  }
+
   var pendingLaunchTarget = null;
   function openView(url) {
     try {
@@ -8215,6 +8348,9 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
         if (viewName === 'planner') {
           applyPlannerLaunchState(tabParam || 'checklist', dateParam || 'today');
           pendingLaunchTarget = { view: 'planner', tab: tabParam || 'checklist', date: dateParam || 'today', at: Date.now() };
+        } else if (viewName === 'calendar' && dateParam) {
+          applyCalendarLaunchDate(dateParam);
+          pendingLaunchTarget = { view: 'calendar', date: dateParam, at: Date.now() };
         } else {
           pendingLaunchTarget = { view: viewName, at: Date.now() };
         }
@@ -8698,6 +8834,7 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
           var tgt = pendingLaunchTarget;
           pendingLaunchTarget = null;
           if (tgt.view === 'planner') applyPlannerLaunchState(tgt.tab, tgt.date);
+          else if (tgt.view === 'calendar' && tgt.date) applyCalendarLaunchDate(tgt.date);
           go(tgt.view);
         }
         applyPendingWidgetToggles().then(function () { sync('immediate'); });
@@ -8725,6 +8862,8 @@ if (typeof document !== 'undefined' && document.getElementById('appMain')) {
 
   window.KMWidgetBridge = { buildSnapshot: buildSnapshot,
                             buildPlannerSnapshot: buildPlannerSnapshot,
+                            buildPlannerReminders: buildPlannerReminders,
+                            buildDailyDigest: buildDailyDigest,
                             syncPlannerNow: pushPlannerSnapshotNow,
                             sync: sync,
                             isNative: isNative, openView: openView };

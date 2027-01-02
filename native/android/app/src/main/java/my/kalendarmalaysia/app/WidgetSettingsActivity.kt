@@ -1,10 +1,12 @@
 package my.kalendarmalaysia.app
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
@@ -15,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -33,6 +36,7 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import androidx.core.app.ActivityCompat
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +44,8 @@ import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.azan.AzanOnboardingActivity
 import my.kalendarmalaysia.app.azan.AzanPlaybackService
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
+import my.kalendarmalaysia.app.planner.PlannerNotificationScheduler
+import my.kalendarmalaysia.app.planner.PlannerNotificationStore
 import my.kalendarmalaysia.app.widget.AppThemeStore
 import my.kalendarmalaysia.app.widget.DailyWidgetReceiver
 import my.kalendarmalaysia.app.widget.HolidayWidgetReceiver
@@ -117,6 +123,7 @@ class WidgetSettingsActivity : Activity() {
     private var azanBannerSetupBtn: Button? = null
     private var azanCardHost: LinearLayout? = null
     private var azanNextLabelView: TextView? = null
+    private var plannerNotifCardHost: LinearLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -142,6 +149,32 @@ class WidgetSettingsActivity : Activity() {
                     rebuildAzanCardContent()
                 }
             }
+        }
+        if (plannerNotifCardHost != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                PlannerNotificationScheduler.rescheduleAll(this@WidgetSettingsActivity)
+                runOnUiThread {
+                    rebuildPlannerNotifCardContent()
+                }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_PLANNER_NOTIF_PERM) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                PlannerNotificationScheduler.ensureChannel(this)
+                showThemedSnackbar("Notifikasi Planner diaktifkan.")
+            } else {
+                showThemedSnackbar("Notifikasi belum dibenarkan. Anda boleh benarkan dalam Tetapan Android.")
+            }
+            reschedulePlannerNotifAsync()
         }
     }
 
@@ -510,6 +543,12 @@ class WidgetSettingsActivity : Activity() {
         rebuildAzanCardContent()
         root.addView(azanHost, cardLp())
 
+        // ---------------- Card 2C: Notifikasi Planner & Ringkasan Pagi ----------------
+        val plannerHost = makeCard()
+        plannerNotifCardHost = plannerHost
+        rebuildPlannerNotifCardContent()
+        root.addView(plannerHost, cardLp())
+
         // ---------------- Card 3: Tambah Widget ----------------
         val addCard = makeCard()
         addCard.addView(sectionTitle("Tambah Widget ke Skrin Utama"))
@@ -608,6 +647,7 @@ class WidgetSettingsActivity : Activity() {
 
         val scrollTarget = when (intent?.getStringExtra(EXTRA_SCROLL_TO)) {
             "azan" -> azanHost
+            "planner" -> plannerHost
             "location" -> locCard
             "add_widget" -> addCard
             "licenses" -> creditsCard
@@ -1512,11 +1552,227 @@ class WidgetSettingsActivity : Activity() {
         ))
     }
 
+    private fun reschedulePlannerNotifAsync() {
+        CoroutineScope(Dispatchers.IO).launch {
+            PlannerNotificationScheduler.rescheduleAll(this@WidgetSettingsActivity)
+            runOnUiThread { rebuildPlannerNotifCardContent() }
+        }
+    }
+
+    private fun openAndroidNotificationSettings() {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", packageName, null)
+                }
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", packageName, null)
+                    }
+                )
+            } catch (_: Exception) {
+                showThemedSnackbar("Tidak dapat membuka Tetapan Android.")
+            }
+        }
+    }
+
+    private fun rebuildPlannerNotifCardContent() {
+        val card = plannerNotifCardHost ?: return
+        card.removeAllViews()
+
+        val enabled = PlannerNotificationStore.isEnabled(this)
+        val notifOk = PlannerNotificationScheduler.hasNotificationPermission(this)
+        val exactOk = PlannerNotificationScheduler.canScheduleExact(this)
+        val activeCount = PlannerNotificationStore.getLastCount(this)
+        val nextLabel = PlannerNotificationStore.getNextLabel(this)
+        val morningLabel = PlannerNotificationStore.getMorningNextLabel(this)
+
+        // Header + toggle ("Notification Planner")
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(sectionTitle("Notification Planner"), LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+        ))
+        val toggle = Switch(this).apply {
+            isChecked = enabled
+            applySwitchTheme(this, uiTheme)
+            setOnCheckedChangeListener { _, isChecked ->
+                PlannerNotificationStore.setEnabled(this@WidgetSettingsActivity, isChecked)
+                if (isChecked) {
+                    PlannerNotificationScheduler.ensureChannel(this@WidgetSettingsActivity)
+                    if (AzanSettingsStore.requiresNotificationRuntimePermission() &&
+                        !PlannerNotificationScheduler.hasNotificationPermission(this@WidgetSettingsActivity)
+                    ) {
+                        PlannerNotificationStore.markPermissionAsked(this@WidgetSettingsActivity)
+                        try {
+                            ActivityCompat.requestPermissions(
+                                this@WidgetSettingsActivity,
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                REQ_PLANNER_NOTIF_PERM
+                            )
+                        } catch (_: Exception) {
+                            showThemedSnackbar("Sila benarkan notifikasi dalam Tetapan Android.")
+                        }
+                    } else {
+                        showThemedSnackbar("Notification Planner & ringkasan 7:00 pagi diaktifkan.")
+                    }
+                } else {
+                    showThemedSnackbar("Notification Planner dimatikan.")
+                }
+                reschedulePlannerNotifAsync()
+            }
+        }
+        head.addView(toggle)
+        card.addView(head)
+
+        // Subtitle explaining scope
+        card.addView(TextView(this).apply {
+            text = "Peringatan Acara, Tugasan bermasa, Hari Jadi & ringkasan pagi 7:00 AM (saluran Planner). Nota tidak menghantar notifikasi."
+            textSize = 11f
+            setTextColor(uiTheme.textSecondary)
+            setPadding(0, dp(2), 0, dp(6))
+        })
+
+        // Status summary
+        val statusText = when {
+            !enabled -> "Status: Dimatikan."
+            !notifOk -> "Status: Notifikasi belum dibenarkan."
+            activeCount > 0 && nextLabel != null ->
+                "Aktif ($activeCount dijadualkan) · $nextLabel"
+            else -> "Aktif · Tiada peringatan item akan datang buat masa ini."
+        }
+        card.addView(TextView(this).apply {
+            text = statusText
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(
+                when {
+                    !enabled -> uiTheme.textSecondary
+                    !notifOk -> uiTheme.warnText
+                    else -> uiTheme.accent
+                }
+            )
+            setPadding(0, dp(2), 0, if (enabled && notifOk && morningLabel != null) dp(2) else dp(8))
+        })
+
+        if (enabled && notifOk && morningLabel != null) {
+            card.addView(TextView(this).apply {
+                text = morningLabel
+                textSize = 11f
+                setTextColor(uiTheme.textSecondary)
+                setPadding(0, 0, 0, dp(8))
+            })
+        }
+
+        // Permission denied banner + Open Android Settings button
+        if (!notifOk) {
+            card.addView(TextView(this).apply {
+                text = "Kebenaran notifikasi belum dibenarkan. Tekan butang di bawah untuk buka Tetapan Android."
+                textSize = 11f
+                setTextColor(uiTheme.warnText)
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                background = roundedBg(uiTheme.warnBg, 10f)
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) })
+
+            card.addView(Button(this).apply {
+                text = "Buka Tetapan Android"
+                isAllCaps = false
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(uiTheme.textPrimary)
+                background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
+                setOnClickListener { openAndroidNotificationSettings() }
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(40)
+            ).apply { bottomMargin = dp(8) })
+        }
+
+        // Non-fatal exact alarm notice
+        if (enabled && notifOk && AzanSettingsStore.requiresExactAlarmPermission() && !exactOk) {
+            card.addView(TextView(this).apply {
+                text = "Nota: Penggera tepat belum dibenarkan. App guna mod paling tepat yang tersedia tanpa crash."
+                textSize = 11f
+                setTextColor(uiTheme.warnText)
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+                background = roundedBg(uiTheme.warnBg, 10f)
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) })
+        }
+
+        // Test Notification button (Part A)
+        val testItemBtn = Button(this).apply {
+            text = "Test Notification"
+            isAllCaps = false
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            applyAccentButtonTheme(this, uiTheme, uiTheme.controlRadiusDp)
+            setOnClickListener {
+                if (!PlannerNotificationScheduler.hasNotificationPermission(this@WidgetSettingsActivity)) {
+                    showThemedSnackbar("Notifikasi belum dibenarkan. Buka Tetapan Android atau hidupkan toggle dahulu.")
+                    return@setOnClickListener
+                }
+                val ok = PlannerNotificationScheduler.sendTestNotification(this@WidgetSettingsActivity)
+                showThemedSnackbar(
+                    if (ok) "Test Notification Planner dihantar."
+                    else "Gagal menghantar notifikasi ujian."
+                )
+            }
+        }
+        card.addView(testItemBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
+        ).apply { bottomMargin = dp(8) })
+
+        // Test Ringkasan Pagi button (Part B)
+        val testMorningBtn = Button(this).apply {
+            text = "Test Ringkasan Pagi"
+            isAllCaps = false
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(uiTheme.textPrimary)
+            background = roundedBg(uiTheme.surfaceVariant, uiTheme.controlRadiusDp, uiTheme.border)
+            setOnClickListener {
+                if (!PlannerNotificationScheduler.hasNotificationPermission(this@WidgetSettingsActivity)) {
+                    showThemedSnackbar("Notifikasi belum dibenarkan. Buka Tetapan Android atau hidupkan toggle dahulu.")
+                    return@setOnClickListener
+                }
+                CoroutineScope(Dispatchers.IO).launch {
+                    val ok = PlannerNotificationScheduler.postMorningSummary(
+                        context = this@WidgetSettingsActivity,
+                        isTest = true
+                    )
+                    runOnUiThread {
+                        showThemedSnackbar(
+                            if (ok) "Test Ringkasan Pagi dihantar dengan data hari ini."
+                            else "Gagal menghantar ringkasan pagi ujian."
+                        )
+                    }
+                }
+            }
+        }
+        card.addView(testMorningBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
+        ))
+    }
+
     private fun saveLocation(stateCode: String, zoneCode: String) {
         WidgetLocationStore.write(this, stateCode, zoneCode)
         WidgetRefreshManager.triggerImmediateRefresh(this)
         pushWidgetsUpdateNow()
         rescheduleAzanAsync()
+        reschedulePlannerNotifAsync()
         showThemedSnackbar("Lokasi widget & azan dikemas kini: $stateCode · $zoneCode")
     }
 
@@ -1573,5 +1829,6 @@ class WidgetSettingsActivity : Activity() {
     companion object {
         const val EXTRA_SCROLL_TO = "scroll_to"
         const val PWA_URL = "https://aminjerr.github.io/Calendar/"
+        private const val REQ_PLANNER_NOTIF_PERM = 9104
     }
 }

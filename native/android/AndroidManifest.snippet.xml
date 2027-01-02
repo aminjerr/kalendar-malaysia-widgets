@@ -46,6 +46,15 @@
         </receiver>
         <receiver android:name=".widget.PrayerAlarmReceiver"
             android:exported="false" />
+        <receiver android:name=".planner.PlannerAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="my.kalendarmalaysia.app.ACTION_PLANNER_REMINDER" />
+                <action android:name="my.kalendarmalaysia.app.ACTION_PLANNER_MARK_DONE" />
+                <action android:name="my.kalendarmalaysia.app.ACTION_PLANNER_SNOOZE_10M" />
+                <action android:name="my.kalendarmalaysia.app.ACTION_PLANNER_MORNING_SUMMARY" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".widget.BootReceiver"
             android:exported="true">
             <intent-filter>

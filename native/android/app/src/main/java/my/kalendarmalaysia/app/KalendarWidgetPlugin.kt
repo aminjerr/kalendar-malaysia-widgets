@@ -31,6 +31,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
+import my.kalendarmalaysia.app.planner.PlannerNotificationScheduler
+import my.kalendarmalaysia.app.planner.PlannerNotificationStore
 import my.kalendarmalaysia.app.widget.AppThemeStore
 import my.kalendarmalaysia.app.widget.GlassModeStore
 import my.kalendarmalaysia.app.widget.PendingPlannerToggleStore
@@ -67,10 +69,16 @@ class KalendarWidgetPlugin : Plugin() {
         val appCtx = context.applicationContext
         try {
             val written = PlannerSnapshotStore.writeIfNewer(appCtx, json)
+            PlannerNotificationStore.saveDigestFromSnapshotJson(appCtx, json)
             if (written) {
                 PlannerWidgetRenderer.updateAll(appCtx)
                 syncScope.launch {
                     WidgetRepository.mergePlannerOnly(appCtx, json)
+                    PlannerNotificationScheduler.rescheduleAll(appCtx)
+                }
+            } else {
+                syncScope.launch {
+                    PlannerNotificationScheduler.rescheduleAll(appCtx)
                 }
             }
             call.resolve(
@@ -96,10 +104,16 @@ class KalendarWidgetPlugin : Plugin() {
         if (plannerOnly) {
             try {
                 val written = PlannerSnapshotStore.writeIfNewer(appCtx, json)
+                PlannerNotificationStore.saveDigestFromSnapshotJson(appCtx, json)
                 if (written) {
                     PlannerWidgetRenderer.updateAll(appCtx)
                     syncScope.launch {
                         WidgetRepository.mergePlannerOnly(appCtx, json)
+                        PlannerNotificationScheduler.rescheduleAll(appCtx)
+                    }
+                } else {
+                    syncScope.launch {
+                        PlannerNotificationScheduler.rescheduleAll(appCtx)
                     }
                 }
                 call.resolve(
@@ -116,6 +130,7 @@ class KalendarWidgetPlugin : Plugin() {
 
         // Fast-path commit for Planner snapshot before scheduling full background refresh.
         val plannerWritten = PlannerSnapshotStore.writeIfNewer(appCtx, json)
+        PlannerNotificationStore.saveDigestFromSnapshotJson(appCtx, json)
         if (plannerWritten) {
             PlannerWidgetRenderer.updateAll(appCtx)
         }
@@ -129,6 +144,7 @@ class KalendarWidgetPlugin : Plugin() {
                 WidgetRefreshManager.schedule(appCtx)
                 WidgetRefreshManager.scheduleMidnightRefresh(appCtx)
                 val scheduledCount = PrayerNotificationScheduler.reschedule(appCtx)
+                PlannerNotificationScheduler.rescheduleAll(appCtx)
                 call.resolve(
                     JSObject()
                         .put("ok", true)
@@ -250,8 +266,10 @@ class KalendarWidgetPlugin : Plugin() {
         val granted = getPermissionState("notifications") == PermissionState.GRANTED
         if (granted) {
             PrayerNotificationScheduler.ensureChannel(context)
+            PlannerNotificationScheduler.ensureChannel(context)
             CoroutineScope(Dispatchers.IO).launch {
                 PrayerNotificationScheduler.reschedule(context)
+                PlannerNotificationScheduler.rescheduleAll(context)
             }
         }
         call.resolve(
@@ -367,6 +385,7 @@ class KalendarWidgetPlugin : Plugin() {
         CoroutineScope(Dispatchers.IO).launch {
             WidgetRefreshManager.updateAll(context)
             PrayerNotificationScheduler.reschedule(context)
+            PlannerNotificationScheduler.rescheduleAll(context)
         }
         call.resolve(
             JSObject()

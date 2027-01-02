@@ -13,6 +13,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.azan.AzanOnboardingActivity
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
+import my.kalendarmalaysia.app.planner.PlannerNotificationScheduler
+import my.kalendarmalaysia.app.planner.PlannerNotificationStore
 import my.kalendarmalaysia.app.widget.AppThemeStore
 import my.kalendarmalaysia.app.widget.GlassModeStore
 import my.kalendarmalaysia.app.widget.PlannerSnapshotStore
@@ -37,11 +39,13 @@ class MainActivity : BridgeActivity() {
         applySystemBarsInts(statusBarColor, navBarColor, AppThemeStore.resolveIsDark(this))
 
         PrayerNotificationScheduler.ensureChannel(this)
+        PlannerNotificationScheduler.ensureChannel(this)
         WidgetRefreshManager.schedule(this)
         WidgetRefreshManager.scheduleMidnightRefresh(this)
         CoroutineScope(Dispatchers.IO).launch {
             WidgetRefreshManager.updateAll(this@MainActivity)
             PrayerNotificationScheduler.reschedule(this@MainActivity)
+            PlannerNotificationScheduler.rescheduleAll(this@MainActivity)
         }
 
         val handledSettings = handleWidgetSettingsIntent(intent)
@@ -53,6 +57,9 @@ class MainActivity : BridgeActivity() {
     override fun onResume() {
         super.onResume()
         WidgetRefreshManager.scheduleMidnightRefresh(this)
+        CoroutineScope(Dispatchers.IO).launch {
+            PlannerNotificationScheduler.rescheduleAll(this@MainActivity)
+        }
     }
 
     private fun applySystemBarsInts(statusColor: Int, navColor: Int, isDarkBg: Boolean) {
@@ -155,10 +162,16 @@ class MainActivity : BridgeActivity() {
             if (json.isNullOrBlank()) return false
             val appCtx = this@MainActivity.applicationContext
             val written = PlannerSnapshotStore.writeIfNewer(appCtx, json)
+            PlannerNotificationStore.saveDigestFromSnapshotJson(appCtx, json)
             if (written) {
                 PlannerWidgetRenderer.updateAll(appCtx)
                 mirrorScope.launch {
                     WidgetRepository.mergePlannerOnly(appCtx, json)
+                    PlannerNotificationScheduler.rescheduleAll(appCtx)
+                }
+            } else {
+                mirrorScope.launch {
+                    PlannerNotificationScheduler.rescheduleAll(appCtx)
                 }
             }
             return written
