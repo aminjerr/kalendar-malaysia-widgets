@@ -1,0 +1,22 @@
+# Android signing secrets & local keystores (NEVER commit these)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.b64
+kalendar-release.jks
+keystore-base64.txt
+key.properties
+keystore.properties
+
+# Dependencies & root-level generated native projects only
+# Leading slash prevents ignoring native/android/ and native/ios/!
+/node_modules/
+/android/
+/ios/
+
+# Root-level build & release artifacts / logs
+/release-assets/
+/build.log
+/build-release.log
+/apksigner.log

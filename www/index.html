@@ -350,6 +350,8 @@ main{max-width:1080px;margin:0 auto;padding:16px calc(14px + var(--safe-r)) calc
 .prayer-table td:first-child,.prayer-table th:first-child{text-align:left}
 .android-card{margin-top:10px;text-decoration:none;color:inherit}
 .android-card[hidden]{display:none}
+.android-apk-note{margin:7px 2px 0;font-size:.76rem;line-height:1.48;color:var(--muted);overflow-wrap:break-word}
+.android-apk-note[hidden]{display:none}
 /* Install + toast */
 .install-banner{position:fixed;left:calc(12px + var(--safe-l));right:calc(12px + var(--safe-r));bottom:calc(84px + var(--safe-b));z-index:65;
   display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:12px;align-items:start;
@@ -2342,11 +2344,12 @@ main{padding-bottom:calc(108px + var(--safe-b))!important;touch-action:pan-y}
       <p class="muted small section-note" id="appStatus"></p>
       <button id="btnInstall2" class="btn btn-primary btn-block" type="button" hidden>⬇️ <span data-i18n="install">Pasang Aplikasi</span></button>
       <button id="btnPreviewWidgets" class="btn btn-ghost btn-block" type="button" data-go="widgets"><span data-i18n="previewWidgetsBtn">Pratonton Widget Liquid Glass</span></button>
-      <a id="btnAndroidApp" class="donate-card android-card" href="https://github.com/aminjerr/kalendar-malaysia-widgets/releases/download/android-v1.0.0/MYKALENDAR-android-v1.0.0-widget.apk" hidden>
+      <a id="btnAndroidApp" class="donate-card android-card" href="https://github.com/aminjerr/kalendar-malaysia-widgets/releases/latest/download/Kalendar-Malaysia.apk" download="Kalendar-Malaysia.apk" hidden>
         <span class="donate-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span>
-        <span class="donate-txt"><b data-i18n="androidAppT">App Android + Widget</b><span data-i18n="androidAppS">Download APK MYKALENDAR v1.0.0. App penuh siap dengan 4 widget home screen: harian, waktu solat, bulanan dan cuti akan datang.</span></span>
-        <span class="donate-go" data-i18n="androidAppGo">Download</span>
+        <span class="donate-txt"><b data-i18n="androidAppT">Muat Turun APK Android</b><span data-i18n="androidAppS">Versi terkini · App penuh dengan widget Planner, solat dan kalendar.</span></span>
+        <span class="donate-go" data-i18n="androidAppGo">Muat Turun</span>
       </a>
+      <p id="androidAppNote" class="android-apk-note" data-i18n="androidAppNote" hidden>Pertama kali install boleh terus pasang. Jika sudah ada version lama, uninstall version lama dahulu sebelum install. Data Planner dalam app lama akan dipadam dan widget perlu ditambah semula. Screenshot tugasan penting dahulu jika perlu.</p>
     </section>
     <section class="settings-section" aria-labelledby="setSupportTitle">
       <h3 id="setSupportTitle" data-i18n="supportApp">Sokong App</h3>
@@ -3567,7 +3570,7 @@ const I18N = {
     uiStyle:'Gaya antara muka', styleIos:'iOS (Kaca Moden)', styleClassic:'Klasik',
     setApp:'Aplikasi', appInstalled:'Aplikasi telah dipasang pada skrin utama.',
     appNotInstalled:'Belum dipasang sebagai aplikasi. Pemasangan adalah pilihan, semua fungsi tetap boleh digunakan dalam pelayar.',
-    androidAppT:'App Android + Widget', androidAppS:'Download APK MYKALENDAR v1.0.0. App penuh siap dengan 4 widget home screen: harian, waktu solat, bulanan dan cuti akan datang.', androidAppGo:'Download',
+    androidAppT:'Muat Turun APK Android', androidAppS:'Versi terkini · App penuh dengan widget Planner, solat dan kalendar.', androidAppGo:'Muat Turun', androidAppNote:'Pertama kali install boleh terus pasang. Jika sudah ada version lama, uninstall version lama dahulu sebelum install. Data Planner dalam app lama akan dipadam dan widget perlu ditambah semula. Screenshot tugasan penting dahulu jika perlu.',
     notifyGranted:'Status: kebenaran notifikasi diberikan. Peringatan dihantar apabila app dibuka atau PWA aktif di latar belakang yang disokong, bukan jaminan azan latar belakang.',
     notifyDeniedStatus:'Status: kebenaran notifikasi ditolak. Hidupkan semula dalam tetapan pelayar atau tetapan app peranti untuk menerima peringatan.',
     notifyDefault:'Status: kebenaran notifikasi belum diminta. Hidupkan mana-mana peringatan di bawah dan benarkan apabila diminta.',
@@ -3689,7 +3692,7 @@ const I18N = {
     uiStyle:'Interface style', styleIos:'iOS (Modern Glass)', styleClassic:'Classic',
     setApp:'App', appInstalled:'The app is installed on your home screen.',
     appNotInstalled:'Not installed as an app yet. Installing is optional, every feature still works in the browser.',
-    androidAppT:'Android App + Widgets', androidAppS:'Download the MYKALENDAR v1.0.0 APK. The full app with 4 home screen widgets: daily, prayer times, monthly and upcoming holidays.', androidAppGo:'Download',
+    androidAppT:'Download Android APK', androidAppS:'Latest version · Full app with Planner, prayer times and calendar widgets.', androidAppGo:'Download', androidAppNote:'First-time installs can install directly. If you already have an older version, uninstall it first before installing. Planner data in the old app will be deleted and widgets will need to be added again. Screenshot important tasks first if needed.',
     notifyGranted:'Status: notification permission granted. Reminders are sent while the app is open or the PWA is active in a supported background, not a guaranteed background azan.',
     notifyDeniedStatus:'Status: notification permission denied. Turn it back on in your browser or device app settings to receive reminders.',
     notifyDefault:'Status: notification permission not requested yet. Turn on any reminder below and allow it when asked.',
@@ -6454,7 +6457,7 @@ function wgIsDark() {
   if (wgState.mode === 'light') return false;
   return wgState.wall !== 'sky';
 }
-const WG_APK_DOWNLOAD_URL = 'https://github.com/aminjerr/kalendar-malaysia-widgets/releases/download/android-v1.0.0/MYKALENDAR-android-v1.0.0-widget.apk';
+const WG_APK_DOWNLOAD_URL = 'https://github.com/aminjerr/kalendar-malaysia-widgets/releases/latest/download/Kalendar-Malaysia.apk';
 function openCompanionWidgetSettings(section) {
   try {
     const tMode = ['system', 'light', 'dark'].includes(S.theme) ? S.theme : 'system';
@@ -7161,9 +7164,12 @@ function updateInstallUI() {
   const settingsBtn = $('btnInstall2');
   settingsBtn.hidden = installed;
   const androidBtn = $('btnAndroidApp');
+  const androidNote = $('androidAppNote');
   if (androidBtn) {
     const ctx = installContext();
-    androidBtn.hidden = !(ctx.isAndroid && !ctx.isNative);
+    const showApk = Boolean(ctx.isAndroid && !ctx.isNative);
+    androidBtn.hidden = !showApk;
+    if (androidNote) androidNote.hidden = !showApk;
   }
   const appStatus = $('appStatus');
   if (appStatus) appStatus.textContent = (installed ? t('appInstalled') : t('appNotInstalled')) +
