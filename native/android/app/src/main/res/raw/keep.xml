@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@layout/widget_preview_planner,@layout/widget_planner_initial,@layout/widget_planner,@layout/widget_planner_row,@layout/widget_planner_overflow,@drawable/widget_preview_planner_img,@drawable/widget_planner_bg_dark,@drawable/widget_planner_progress_bg,@drawable/widget_planner_check_open,@drawable/widget_planner_check_done,@drawable/widget_planner_dot_work,@drawable/widget_planner_dot_personal,@drawable/widget_planner_dot_ibadah,@xml/widget_planner_info,@string/widget_planner_label,@string/widget_planner_desc" />

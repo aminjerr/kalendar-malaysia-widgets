@@ -5,7 +5,7 @@
 // - Verifies monotonic snapshotVersion + updatedAt ordering (race protection)
 // - Verifies updatePeriodMillis="0" (periodic only for midnight rollover, not ticks)
 // - Verifies VM behavior: untick Mandi (3/3 -> 2/3), tick Mandi (2/3 -> 3/3), add, edit, delete
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -86,7 +86,78 @@ check(refreshKt.includes('WidgetRepository.mergePrayerUpdate('), 'PrayerRefreshW
 check(!refreshKt.includes('PlannerWidget().updateAll'), 'WidgetRefreshManager.kt must not call Glance PlannerWidget().updateAll');
 
 const plannerInfoXml = readFileSync('native/android/app/src/main/res/xml/widget_planner_info.xml', 'utf8');
-check(plannerInfoXml.includes('android:updatePeriodMillis="0"'), 'widget_planner_info.xml must set updatePeriodMillis="0"');
+for (const attr of [
+  'android:updatePeriodMillis="0"',
+  'android:minWidth="250dp"',
+  'android:minHeight="110dp"',
+  'android:targetCellWidth="4"',
+  'android:targetCellHeight="2"',
+  'android:initialLayout="@layout/widget_planner_initial"',
+  'android:previewLayout="@layout/widget_preview_planner"',
+  'android:previewImage="@drawable/widget_preview_planner_img"',
+]) {
+  check(plannerInfoXml.includes(attr), `widget_planner_info.xml missing ${attr}`);
+}
+
+const SAFE_REMOTE_TAGS = new Set([
+  'LinearLayout',
+  'FrameLayout',
+  'RelativeLayout',
+  'TextView',
+  'ImageView',
+  'ProgressBar',
+]);
+for (const layoutPath of [
+  'native/android/app/src/main/res/layout/widget_preview_planner.xml',
+  'native/android/app/src/main/res/layout/widget_planner_initial.xml',
+]) {
+  const xml = readFileSync(layoutPath, 'utf8');
+  const noComments = xml.replace(/<!--[\s\S]*?-->/g, '');
+  const openTags = [...noComments.matchAll(/<([A-Za-z_][\w.-]*)(?=[\s/>])/g)].map((m) => m[1]);
+  for (const tag of openTags) {
+    check(SAFE_REMOTE_TAGS.has(tag), `${layoutPath} contains non-RemoteViews-safe tag <${tag}>`);
+  }
+  for (const forbidden of ['ConstraintLayout', 'RecyclerView', 'layout_constraint', 'fontFamily']) {
+    check(!noComments.includes(forbidden), `${layoutPath} must not contain ${forbidden}`);
+  }
+}
+
+const previewXml = readFileSync('native/android/app/src/main/res/layout/widget_preview_planner.xml', 'utf8');
+for (const text of [
+  'Planner Hari Ini',
+  'Sab, 2 Jan',
+  '3/4',
+  'Beli sarapan',
+  'Makan nasi',
+  'Tido',
+  '@drawable/widget_planner_progress_bg',
+]) {
+  check(previewXml.includes(text), `widget_preview_planner.xml missing ${text}`);
+}
+
+const previewImgPath = 'native/android/app/src/main/res/drawable-nodpi/widget_preview_planner_img.png';
+check(existsSync(previewImgPath) && statSync(previewImgPath).size > 0, `${previewImgPath} missing or empty`);
+
+const stringsXml = readFileSync('native/android/app/src/main/res/values/widget_strings.xml', 'utf8');
+check(stringsXml.includes('Planner Hari Ini'), 'widget_strings.xml missing "Planner Hari Ini"');
+check(stringsXml.includes('Senarai tugasan hari ini dan kemajuan'), 'widget_strings.xml missing updated description');
+check(!stringsXml.toLowerCase().includes('nota refleksi'), 'widget_strings.xml must not mention nota refleksi');
+check(!stringsXml.includes('Perancang Harian'), 'widget_strings.xml must not keep old Perancang Harian label');
+
+const keepPath = 'native/android/app/src/main/res/raw/keep.xml';
+check(existsSync(keepPath), `${keepPath} missing`);
+if (existsSync(keepPath)) {
+  const keepXml = readFileSync(keepPath, 'utf8');
+  for (const item of [
+    '@layout/widget_preview_planner',
+    '@layout/widget_planner_initial',
+    '@drawable/widget_preview_planner_img',
+    '@drawable/widget_planner_bg_dark',
+    '@drawable/widget_planner_progress_bg',
+  ]) {
+    check(keepXml.includes(item), `keep.xml missing ${item}`);
+  }
+}
 
 const wwwHtml = readFileSync('www/index.html', 'utf8');
 check(wwwHtml.includes('AndroidPlannerWidget'), 'www/index.html missing synced AndroidPlannerWidget bridge');

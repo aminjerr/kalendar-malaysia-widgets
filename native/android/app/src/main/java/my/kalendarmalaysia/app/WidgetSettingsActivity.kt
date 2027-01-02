@@ -524,7 +524,7 @@ class WidgetSettingsActivity : Activity() {
             "Waktu Solat" to PrayerWidgetReceiver::class.java,
             "Kalendar Bulanan" to MonthWidgetReceiver::class.java,
             "Cuti Akan Datang" to HolidayWidgetReceiver::class.java,
-            "Perancang Harian" to PlannerWidgetReceiver::class.java
+            "Planner Hari Ini" to PlannerWidgetReceiver::class.java
         )
         widgetDefs.forEach { (label, cls) ->
             val btn = Button(this).apply {
