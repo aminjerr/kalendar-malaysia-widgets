@@ -121,19 +121,80 @@
 
     var prayer = prayerSnapshot(today);
     var pAll = (typeof store !== 'undefined' ? store.get('planner', {}) : {}) || {};
-    var pDay = pAll[today] || { tasks: [], note: '' };
+    var pDayRaw = (pAll && pAll[today]) ? pAll[today] : {};
+    var normTime = function (val) {
+      if (typeof plNormalizeTime === 'function') return plNormalizeTime(val);
+      var m = String(val || '').match(/^(\d{2}:\d{2})/);
+      return m ? m[1] : '';
+    };
+    var resolvedTasks;
+    if (typeof plTasksForDate === 'function') {
+      resolvedTasks = plTasksForDate(today) || [];
+    } else {
+      resolvedTasks = resolvePlannerTasksFallback(pAll, today, normTime);
+    }
     var pRank = { high: 0, medium: 1, low: 2 };
-    var pTasks = (Array.isArray(pDay.tasks) ? pDay.tasks : []).slice().sort(function (a, b) {
-      if (!!a.done !== !!b.done) return a.done ? 1 : -1;
-      if (a.startHour && b.startHour && a.startHour !== b.startHour) {
-        return a.startHour.localeCompare(b.startHour);
-      }
+    var pItems = resolvedTasks
+      .filter(function (tk) { return (tk.kind || 'task') === 'task'; })
+      .map(function (tk) {
+        var rawTitle = String(tk.title || '').trim() || (S.lang === 'en' ? 'Untitled' : 'Tanpa tajuk');
+        return {
+          id: String(tk.id || ''),
+          title: rawTitle,
+          done: !!tk.done,
+          time: normTime(tk.time != null ? tk.time : tk.startHour),
+          category: ['work','personal','ibadah'].indexOf(tk.category) >= 0 ? tk.category : 'personal',
+          priority: ['high','medium','low'].indexOf(tk.priority) >= 0 ? tk.priority : 'medium',
+          originIso: String(tk._originIso || today),
+          isRepeatInstance: !!tk._isRepeatInstance,
+          repeat: String(tk.repeat || 'none'),
+          createdAt: Number(tk.createdAt) || 0
+        };
+      });
+    pItems.sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      if (a.time && b.time && a.time !== b.time) return a.time.localeCompare(b.time);
+      if (a.time && !b.time) return -1;
+      if (!a.time && b.time) return 1;
       var pa = pRank[a.priority] != null ? pRank[a.priority] : 1;
       var pb = pRank[b.priority] != null ? pRank[b.priority] : 1;
-      return pa !== pb ? pa - pb : (a.createdAt || 0) - (b.createdAt || 0);
+      if (pa !== pb) return pa - pb;
+      return a.createdAt - b.createdAt;
     });
-    var pCompleted = pTasks.filter(function (x) { return !!x.done; }).length;
-    var pNote = typeof pDay.note === 'string' ? pDay.note.trim() : '';
+    var pCompleted = pItems.filter(function (x) { return x.done; }).length;
+    var pNote = typeof pDayRaw.note === 'string' ? pDayRaw.note.trim() : '';
+    var pRawCompact = {};
+    Object.keys(pAll).forEach(function (kIso) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(kIso)) return;
+      var dEntry = pAll[kIso];
+      if (!dEntry || typeof dEntry !== 'object') return;
+      var hasTasks = Array.isArray(dEntry.tasks) && dEntry.tasks.length > 0;
+      var hasRepDone = dEntry.repeatDone && Object.keys(dEntry.repeatDone).length > 0;
+      var hasRepSkip = dEntry.repeatSkip && Object.keys(dEntry.repeatSkip).length > 0;
+      var hasRepOv = dEntry.repeatOverrides && Object.keys(dEntry.repeatOverrides).length > 0;
+      if (hasTasks || hasRepDone || hasRepSkip || hasRepOv || kIso === today) {
+        pRawCompact[kIso] = {
+          tasks: Array.isArray(dEntry.tasks) ? dEntry.tasks.map(function (tk) {
+            var tm = normTime(tk.time != null ? tk.time : tk.startHour);
+            return {
+              id: String(tk.id || ''),
+              title: String(tk.title || ''),
+              time: tm,
+              startHour: tm,
+              done: !!tk.done,
+              repeat: String(tk.repeat || 'none'),
+              kind: String(tk.kind || 'task'),
+              category: ['work','personal','ibadah'].indexOf(tk.category) >= 0 ? tk.category : 'personal',
+              priority: ['high','medium','low'].indexOf(tk.priority) >= 0 ? tk.priority : 'medium',
+              createdAt: Number(tk.createdAt) || 0
+            };
+          }) : [],
+          repeatDone: dEntry.repeatDone || {},
+          repeatSkip: dEntry.repeatSkip || {},
+          repeatOverrides: dEntry.repeatOverrides || {}
+        };
+      }
+    });
     var generatedAt = new Date().toISOString();
     return {
       schemaVersion: 1,
@@ -166,20 +227,25 @@
       personalUpcoming: personalUpcoming.slice(0, 5),
       planner: {
         date: today,
-        total: pTasks.length,
+        total: pItems.length,
         completed: pCompleted,
-        tasks: pTasks.slice(0, 6).map(function (tk) {
-          var rawTitle = String(tk.title || '');
+        tasks: pItems.map(function (tk) {
           return {
-            id: String(tk.id || ''),
-            title: tk.startHour ? (tk.startHour + ' · ' + rawTitle) : rawTitle,
-            category: ['work','personal','ibadah'].indexOf(tk.category) >= 0 ? tk.category : 'personal',
-            priority: ['high','medium','low'].indexOf(tk.priority) >= 0 ? tk.priority : 'medium',
-            done: !!tk.done
+            id: tk.id,
+            title: tk.title,
+            time: tk.time,
+            category: tk.category,
+            priority: tk.priority,
+            done: tk.done,
+            originIso: tk.originIso,
+            isRepeatInstance: tk.isRepeatInstance,
+            repeat: tk.repeat,
+            createdAt: tk.createdAt
           };
         }),
         notePreview: pNote ? pNote.slice(0, 120) : undefined
       },
+      plannerRaw: pRawCompact,
       status: { lastUpdatedAt: generatedAt, prayerUpdatedAt: prayer.updatedAt,
                 prayerSource: prayer.source, prayerZone: S.zone },
       notify: {
@@ -192,27 +258,136 @@
     };
   }
 
+  function resolvePlannerTasksFallback(pAll, iso, normTime) {
+    var dObj = (pAll && pAll[iso]) || {};
+    var direct = Array.isArray(dObj.tasks) ? dObj.tasks : [];
+    var repDone = dObj.repeatDone || {};
+    var repSkip = dObj.repeatSkip || {};
+    var repOv = dObj.repeatOverrides || {};
+    var directIds = {};
+    var out = [];
+    var daysInMonth = function (dIso) {
+      return new Date(Date.UTC(+dIso.slice(0, 4), +dIso.slice(5, 7), 0)).getUTCDate();
+    };
+    var matchesMonthly = function (origIso, targetIso) {
+      return +targetIso.slice(8, 10) === Math.min(+origIso.slice(8, 10), daysInMonth(targetIso));
+    };
+    direct.forEach(function (tk) {
+      if (!tk || repSkip[tk.id]) return;
+      directIds[tk.id] = true;
+      var ov = repOv[tk.id];
+      var merged = ov && typeof ov === 'object' ? Object.assign({}, tk, ov, { id: tk.id, repeat: tk.repeat }) : tk;
+      var rep = merged.repeat || 'none';
+      var isRep = rep === 'daily' || rep === 'weekly' || rep === 'monthly' || rep === 'yearly';
+      out.push(Object.assign({}, merged, {
+        time: normTime(merged.time != null ? merged.time : merged.startHour),
+        done: isRep ? !!repDone[tk.id] : !!merged.done,
+        _originIso: iso,
+        _isRepeatInstance: false
+      }));
+    });
+    var targetDow = kmDow(iso);
+    var targetMD = iso.slice(5);
+    Object.keys(pAll || {}).forEach(function (origIso) {
+      if (origIso >= iso || !/^\d{4}-\d{2}-\d{2}$/.test(origIso)) return;
+      var oDay = pAll[origIso];
+      if (!oDay || !Array.isArray(oDay.tasks)) return;
+      oDay.tasks.forEach(function (tk) {
+        if (!tk || directIds[tk.id] || repSkip[tk.id]) return;
+        var rep = tk.repeat || 'none';
+        var hit = rep === 'daily'
+          || (rep === 'weekly' && kmDow(origIso) === targetDow)
+          || (rep === 'monthly' && matchesMonthly(origIso, iso))
+          || (rep === 'yearly' && origIso.slice(5) === targetMD);
+        if (!hit) return;
+        var ov = repOv[tk.id];
+        var merged = ov && typeof ov === 'object' ? Object.assign({}, tk, ov, { id: tk.id, repeat: tk.repeat }) : tk;
+        out.push(Object.assign({}, merged, {
+          time: normTime(merged.time != null ? merged.time : merged.startHour),
+          done: !!repDone[tk.id],
+          _originIso: origIso,
+          _isRepeatInstance: true
+        }));
+      });
+    });
+    return out;
+  }
+
   function isNative() {
     return !!(window.Capacitor && window.Capacitor.isNativePlatform &&
               window.Capacitor.isNativePlatform());
   }
   var timer = null;
+  var applyingWidgetToggles = false;
+  function pushSnapshotNow() {
+    try {
+      var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
+      if (!plugin || typeof plugin.syncData !== 'function') return Promise.resolve(false);
+      var json = JSON.stringify(buildSnapshot());
+      return plugin.syncData({ json: json })
+        .then(function () { return true; })
+        .catch(function () { return false; });
+    } catch (e) { return Promise.resolve(false); }
+  }
   function sync(reason) {
     if (!isNative()) return Promise.resolve(false);
     clearTimeout(timer);
+    if (reason === 'immediate' || reason === 'store:planner' || reason === 'resume' || reason === 'midnight' || reason === 'widget_toggle') {
+      return pushSnapshotNow();
+    }
     return new Promise(function (resolve) {
       timer = setTimeout(function () {
-        try {
-          var json = JSON.stringify(buildSnapshot());
-          window.Capacitor.Plugins.KalendarWidget.syncData({ json: json })
-            .then(function () { resolve(true); })
-            .catch(function () { resolve(false); });
-        } catch (e) { resolve(false); }
-      }, reason === 'immediate' ? 0 : 400);
+        pushSnapshotNow().then(resolve);
+      }, 250);
     });
   }
 
-  /* Any write to settings/events/prayer cache refreshes the widgets.
+  function applyPendingWidgetToggles() {
+    if (!isNative()) return Promise.resolve(false);
+    var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
+    if (!plugin || typeof plugin.consumePlannerToggles !== 'function') return Promise.resolve(false);
+    return plugin.consumePlannerToggles().then(function (res) {
+      var list = res && Array.isArray(res.toggles) ? res.toggles : [];
+      if (!list.length) return false;
+      applyingWidgetToggles = true;
+      try {
+        list.forEach(function (tg) {
+          if (!tg || !tg.id || !tg.iso) return;
+          if (typeof plToggleTask === 'function') {
+            plToggleTask(tg.iso, tg.id, tg.originIso || tg.iso, !!tg.isRepeatInstance, !!tg.nextDone);
+          } else {
+            var pAll = store.get('planner', {}) || {};
+            var curDay = pAll[tg.iso] || { tasks: [], note: '', noteUpdatedAt: '', prayers: {}, repeatDone: {}, repeatSkip: {}, repeatOverrides: {} };
+            var srcDay = pAll[tg.originIso || tg.iso] || curDay;
+            var srcTask = (srcDay.tasks || []).find(function (x) { return x && x.id === tg.id; });
+            var repKind = srcTask ? srcTask.repeat : 'none';
+            var isRep = !!tg.isRepeatInstance || repKind === 'daily' || repKind === 'weekly' || repKind === 'monthly' || repKind === 'yearly';
+            if (isRep) {
+              curDay.repeatDone = Object.assign({}, curDay.repeatDone || {});
+              curDay.repeatDone[tg.id] = !!tg.nextDone;
+            } else {
+              curDay.tasks = (curDay.tasks || []).map(function (x) {
+                return x && x.id === tg.id ? Object.assign({}, x, { done: !!tg.nextDone }) : x;
+              });
+            }
+            pAll[tg.iso] = curDay;
+            if (typeof plannerData !== 'undefined') plannerData = pAll;
+            store.set('planner', pAll);
+          }
+        });
+      } finally {
+        applyingWidgetToggles = false;
+      }
+      if (typeof renderPlanner === 'function' && typeof view !== 'undefined' && view === 'planner') {
+        renderPlanner();
+      } else if (typeof renderCalendar === 'function' && typeof view !== 'undefined' && view === 'calendar') {
+        renderCalendar();
+      }
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  /* Any write to settings/events/prayer/planner cache refreshes the widgets.
      This wraps the app's single storage path; keys and values unchanged. */
   var origSet = store.set.bind(store);
   store.set = function (k, v) {
@@ -220,26 +395,54 @@
     if (k === 'settings' && v && typeof window._kmSyncNativeAppTheme === 'function') {
       window._kmSyncNativeAppTheme(v.theme, v.style);
     }
-    if (k === 'settings' || k === 'events' || k === 'planner' || k.indexOf('prayer_') === 0) {
+    if (k === 'planner') {
+      if (!applyingWidgetToggles) sync('immediate');
+      return;
+    }
+    if (k === 'settings' || k === 'events' || k.indexOf('prayer_') === 0) {
       sync('store:' + k);
     }
   };
 
+  function applyPlannerLaunchState(tabParam, dateParam) {
+    if (typeof plannerTab !== 'undefined') plannerTab = tabParam || 'checklist';
+    if (typeof plannerDate !== 'undefined' && typeof todayMYT === 'function') {
+      plannerDate = (!dateParam || dateParam === 'today') ? todayMYT() : dateParam;
+    }
+    if (typeof plannerSheetOpen !== 'undefined') plannerSheetOpen = false;
+    if (typeof plannerEditId !== 'undefined') plannerEditId = null;
+    if (typeof plannerEditOrigin !== 'undefined') plannerEditOrigin = null;
+    if (typeof plannerEditDraft !== 'undefined') plannerEditDraft = null;
+    if (typeof plannerScopePrompt !== 'undefined') plannerScopePrompt = null;
+    if (typeof plannerResetScroll !== 'undefined') plannerResetScroll = true;
+  }
+
+  var pendingLaunchTarget = null;
   function openView(url) {
     try {
-      var view = '';
+      var viewName = '';
+      var tabParam = '';
+      var dateParam = '';
       try {
         var u = new URL(url);
-        view = u.searchParams.get('view') ||
+        viewName = u.searchParams.get('view') ||
           (u.protocol === 'kalendar:' ? u.hostname || u.pathname.replace(/\//g, '') : '');
+        tabParam = u.searchParams.get('tab') || '';
+        dateParam = u.searchParams.get('date') || '';
       } catch (_) {}
-      if (!view && typeof url === 'string') {
+      if (!viewName && typeof url === 'string') {
         var m = url.match(/^kalendar:\/\/([a-zA-Z0-9_-]+)/i);
-        if (m) view = m[1];
+        if (m) viewName = m[1];
       }
       if (['home','calendar','agenda','holidays','school','prayer',
-           'ramadan','events','planner','widgets','more','settings'].indexOf(view) >= 0) {
-        if (typeof go === 'function') go(view);
+           'ramadan','events','planner','widgets','more','settings'].indexOf(viewName) >= 0) {
+        if (viewName === 'planner') {
+          applyPlannerLaunchState(tabParam || 'checklist', dateParam || 'today');
+          pendingLaunchTarget = { view: 'planner', tab: tabParam || 'checklist', date: dateParam || 'today', at: Date.now() };
+        } else {
+          pendingLaunchTarget = { view: viewName, at: Date.now() };
+        }
+        if (typeof go === 'function') go(viewName);
       }
     } catch (e) {}
   }
@@ -569,10 +772,26 @@
       window.notify = function () {};
     }
 
+    function syncForeground() {
+      return applyPendingWidgetToggles().then(function () {
+        return sync('immediate');
+      });
+    }
+
+    var lastBridgeDate = typeof todayMYT === 'function' ? todayMYT() : '';
+    setInterval(function () {
+      if (typeof todayMYT !== 'function') return;
+      var curIso = todayMYT();
+      if (curIso !== lastBridgeDate) {
+        lastBridgeDate = curIso;
+        syncForeground();
+      }
+    }, 15000);
+
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {
         refreshNativeSettingsCard();
-        sync('resume');
+        syncForeground();
       }
     });
     window.addEventListener('online', function () { sync('online'); });
@@ -588,9 +807,23 @@
       }
     }, true);
 
+    if (plugin && typeof plugin.addListener === 'function') {
+      try {
+        plugin.addListener('plannerWidgetChanged', function () {
+          syncForeground();
+        });
+      } catch (_) {}
+    }
+
     var App = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (App) {
       App.addListener('appUrlOpen', function (e) { openView(e.url); });
+      App.addListener('appStateChange', function (st) {
+        if (st && st.isActive) {
+          refreshNativeSettingsCard();
+          syncForeground();
+        }
+      });
       App.addListener('backButton', function () {
         var gpsOv = document.getElementById('gpsConfirmOverlay');
         if (gpsOv && !gpsOv.hidden && typeof closeGpsConfirm === 'function') {
@@ -679,11 +912,23 @@
     };
     applyNativeAppInfo();
 
-    /* Hydrate cached native location & prayer snapshot (offline resilience), sync app theme, then push fresh snapshot. */
+    /* Hydrate cached native location & prayer snapshot (offline resilience), sync app theme, consume any widget ticks, then push fresh snapshot. */
     if (typeof S !== 'undefined') {
       window._kmSyncNativeAppTheme(S.theme, S.style);
     }
+    document.addEventListener('DOMContentLoaded', function () {
+      setTimeout(function () {
+        if (pendingLaunchTarget && (Date.now() - pendingLaunchTarget.at) < 4000 && typeof go === 'function') {
+          var tgt = pendingLaunchTarget;
+          pendingLaunchTarget = null;
+          if (tgt.view === 'planner') applyPlannerLaunchState(tgt.tab, tgt.date);
+          go(tgt.view);
+        }
+        applyPendingWidgetToggles().then(function () { sync('immediate'); });
+      }, 0);
+    });
     Promise.resolve()
+      .then(function () { return applyPendingWidgetToggles(); })
       .then(function () { return refreshNativeSettingsCard(); })
       .then(function () {
         if (plugin && typeof plugin.getData === 'function') {
@@ -698,7 +943,7 @@
         }
       })
       .finally(function () {
-        setTimeout(function () { sync('immediate'); }, 900);
+        sync('immediate');
       });
   }
 

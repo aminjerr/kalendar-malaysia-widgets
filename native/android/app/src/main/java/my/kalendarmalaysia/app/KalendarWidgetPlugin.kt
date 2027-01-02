@@ -32,10 +32,12 @@ import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
 import my.kalendarmalaysia.app.widget.AppThemeStore
 import my.kalendarmalaysia.app.widget.GlassModeStore
+import my.kalendarmalaysia.app.widget.PendingPlannerToggleStore
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetLocationStore
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
 import my.kalendarmalaysia.app.widget.WidgetRepository
+import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Bridge: web snapshot -> DataStore -> Glance widgets + native AlarmManager prayer reminders. */
@@ -47,8 +49,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 )
 class KalendarWidgetPlugin : Plugin() {
 
+    override fun load() {
+        super.load()
+        instanceRef = WeakReference(this)
+    }
+
     @PluginMethod
     fun syncData(call: PluginCall) {
+        instanceRef = WeakReference(this)
         val json = call.getString("json")
         if (json.isNullOrBlank()) {
             call.reject("json is required"); return
@@ -58,6 +66,7 @@ class KalendarWidgetPlugin : Plugin() {
                 WidgetRepository.write(context, json)
                 WidgetRefreshManager.updateAll(context)
                 WidgetRefreshManager.schedule(context)
+                WidgetRefreshManager.scheduleMidnightRefresh(context)
                 val scheduledCount = PrayerNotificationScheduler.reschedule(context)
                 call.resolve(
                     JSObject()
@@ -68,6 +77,13 @@ class KalendarWidgetPlugin : Plugin() {
                 call.reject("syncData failed: ${e.message}")
             }
         }
+    }
+
+    @PluginMethod
+    fun consumePlannerToggles(call: PluginCall) {
+        instanceRef = WeakReference(this)
+        val toggles = PendingPlannerToggleStore.consumeAll(context)
+        call.resolve(JSObject().put("toggles", toggles))
     }
 
     @PluginMethod
@@ -115,6 +131,11 @@ class KalendarWidgetPlugin : Plugin() {
         val rawStyle = call.getString("style") ?: AppThemeStore.STYLE_IOS
         val (theme, style) = AppThemeStore.write(context, rawTheme, rawStyle)
         val isDark = AppThemeStore.resolveIsDark(context)
+        if (GlassModeStore.read(context) == GlassModeStore.MODE_AUTO) {
+            CoroutineScope(Dispatchers.IO).launch {
+                WidgetRefreshManager.updateAll(context)
+            }
+        }
         call.resolve(
             JSObject()
                 .put("ok", true)
@@ -522,5 +543,16 @@ class KalendarWidgetPlugin : Plugin() {
     companion object {
         private const val KEY_LOC_PERM_ASKED = "loc_permission_asked"
         private val JSONObject_NIL: Any = org.json.JSONObject.NULL
+
+        @Volatile
+        private var instanceRef: WeakReference<KalendarWidgetPlugin>? = null
+
+        fun notifyPlannerWidgetChanged() {
+            val plugin = instanceRef?.get() ?: return
+            try {
+                plugin.notifyListeners("plannerWidgetChanged", JSObject().put("ts", System.currentTimeMillis()))
+            } catch (_: Exception) {
+            }
+        }
     }
 }

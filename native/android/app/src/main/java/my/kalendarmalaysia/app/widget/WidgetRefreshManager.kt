@@ -1,9 +1,12 @@
 package my.kalendarmalaysia.app.widget
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.glance.appwidget.updateAll
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -22,9 +25,12 @@ import java.net.URL
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
 object WidgetRefreshManager {
+    const val ACTION_MIDNIGHT_REFRESH = "my.kalendarmalaysia.app.ACTION_MIDNIGHT_WIDGET_REFRESH"
+    private const val MIDNIGHT_REQ_CODE = 88421
     private val RECEIVER_CLASSES = listOf(
         DailyWidgetReceiver::class.java,
         PrayerWidgetReceiver::class.java,
@@ -35,11 +41,11 @@ object WidgetRefreshManager {
 
     suspend fun updateAll(context: Context) {
         val appCtx = context.applicationContext
+        PlannerWidget().updateAll(appCtx)
         DailyWidget().updateAll(appCtx)
         PrayerWidget().updateAll(appCtx)
         MonthWidget().updateAll(appCtx)
         HolidayWidget().updateAll(appCtx)
-        PlannerWidget().updateAll(appCtx)
         broadcastAppWidgetUpdate(appCtx)
     }
 
@@ -86,6 +92,28 @@ object WidgetRefreshManager {
             "kalendar_prayer_refresh",
             ExistingPeriodicWorkPolicy.KEEP, request
         )
+    }
+
+    /** Schedule next midnight MYT (00:00:05) alarm so Planner & calendar widgets roll over cleanly. */
+    fun scheduleMidnightRefresh(context: Context) {
+        val appCtx = context.applicationContext
+        val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val nextMidnight = LocalDate.now(MYT).plusDays(1).atTime(0, 0, 5).atZone(MYT)
+        val triggerAtMillis = nextMidnight.toInstant().toEpochMilli()
+        val intent = Intent(appCtx, BootReceiver::class.java).apply {
+            action = ACTION_MIDNIGHT_REFRESH
+        }
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        val pi = PendingIntent.getBroadcast(appCtx, MIDNIGHT_REQ_CODE, intent, piFlags)
+        try {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+        } catch (_: Exception) {
+            try {
+                am.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            } catch (_: Exception) {
+            }
+        }
     }
 }
 

@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Duration
@@ -12,6 +14,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlin.math.min
 
 val MYT: ZoneId = ZoneId.of("Asia/Kuala_Lumpur")
 
@@ -40,7 +43,12 @@ data class SchoolItem(
 data class PlannerTask(
     val id: String, val title: String,
     val category: String, val priority: String,
-    val done: Boolean
+    val done: Boolean,
+    val time: String = "",
+    val createdAt: Long = 0L,
+    val originIso: String = "",
+    val isRepeatInstance: Boolean = false,
+    val repeat: String = "none"
 )
 
 data class PlannerSnapshot(
@@ -82,6 +90,36 @@ data class Snapshot(
         } catch (_: Exception) {
             iso.take(16).replace('T', ' ')
         }
+    }
+
+    /**
+     * Single source of truth for today's Planner widget data.
+     * Count and list always come from the exact same task list.
+     * When snapshot date != today (midnight rollover), recomputes today's tasks & recurring
+     * items from plannerRaw so stale yesterday data is never displayed.
+     */
+    fun resolveTodayPlanner(todayIso: String = LocalDate.now(MYT).toString()): PlannerSnapshot {
+        if (planner != null && planner.date == todayIso) {
+            val sorted = PlannerEngine.sortTasks(planner.tasks)
+            return PlannerSnapshot(
+                date = todayIso,
+                total = sorted.size,
+                completed = sorted.count { it.done },
+                tasks = sorted,
+                notePreview = planner.notePreview
+            )
+        }
+        val plannerRaw = raw.optJSONObject("plannerRaw")
+        if (plannerRaw != null) {
+            return PlannerEngine.resolveForDate(plannerRaw, todayIso)
+        }
+        return PlannerSnapshot(
+            date = todayIso,
+            total = 0,
+            completed = 0,
+            tasks = emptyList(),
+            notePreview = null
+        )
     }
 }
 
@@ -140,19 +178,27 @@ fun parseSnapshot(json: String): Snapshot? = try {
             prayerSource = status.str("prayerSource").ifBlank { "none" },
             lastUpdatedAt = status.strOrNull("lastUpdatedAt"),
             planner = o.optJSONObject("planner")?.let { p ->
+                val pDate = p.str("date")
+                val parsedTasks = p.optJSONArray("tasks")?.objects()?.map { tk ->
+                    PlannerTask(
+                        id = tk.str("id"),
+                        title = tk.str("title"),
+                        category = tk.str("category").ifBlank { "personal" },
+                        priority = tk.str("priority").ifBlank { "medium" },
+                        done = tk.optBoolean("done", false),
+                        time = tk.str("time"),
+                        createdAt = tk.optLong("createdAt", 0L),
+                        originIso = tk.str("originIso").ifBlank { pDate },
+                        isRepeatInstance = tk.optBoolean("isRepeatInstance", false),
+                        repeat = tk.str("repeat").ifBlank { "none" }
+                    )
+                } ?: emptyList()
+                val sorted = PlannerEngine.sortTasks(parsedTasks)
                 PlannerSnapshot(
-                    date = p.str("date"),
-                    total = p.optInt("total", 0),
-                    completed = p.optInt("completed", 0),
-                    tasks = p.optJSONArray("tasks")?.objects()?.map { tk ->
-                        PlannerTask(
-                            id = tk.str("id"),
-                            title = tk.str("title"),
-                            category = tk.str("category").ifBlank { "personal" },
-                            priority = tk.str("priority").ifBlank { "medium" },
-                            done = tk.optBoolean("done", false)
-                        )
-                    } ?: emptyList(),
+                    date = pDate,
+                    total = sorted.size,
+                    completed = sorted.count { it.done },
+                    tasks = sorted,
                     notePreview = p.strOrNull("notePreview")
                 )
             }
@@ -160,14 +206,250 @@ fun parseSnapshot(json: String): Snapshot? = try {
     }
 } catch (e: Exception) { null }
 
+object PlannerEngine {
+    private val TIME_RE = Regex("^(\\d{2}:\\d{2})")
+    private val ISO_RE = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+
+    fun normalizeTime(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        return TIME_RE.find(raw.trim())?.groupValues?.get(1) ?: ""
+    }
+
+    private fun priorityRank(pri: String): Int = when (pri) {
+        "high" -> 0
+        "low" -> 2
+        else -> 1
+    }
+
+    fun sortTasks(list: List<PlannerTask>): List<PlannerTask> = list.sortedWith { a, b ->
+        if (a.done != b.done) return@sortedWith if (a.done) 1 else -1
+        val ta = a.time
+        val tb = b.time
+        if (ta.isNotEmpty() && tb.isNotEmpty() && ta != tb) return@sortedWith ta.compareTo(tb)
+        if (ta.isNotEmpty() && tb.isEmpty()) return@sortedWith -1
+        if (ta.isEmpty() && tb.isNotEmpty()) return@sortedWith 1
+        val pa = priorityRank(a.priority)
+        val pb = priorityRank(b.priority)
+        if (pa != pb) return@sortedWith pa - pb
+        a.createdAt.compareTo(b.createdAt)
+    }
+
+    private fun isRepeating(repeat: String): Boolean =
+        repeat == "daily" || repeat == "weekly" || repeat == "monthly" || repeat == "yearly"
+
+    private fun matchesMonthly(origDate: LocalDate, targetDate: LocalDate): Boolean =
+        targetDate.dayOfMonth == min(origDate.dayOfMonth, targetDate.lengthOfMonth())
+
+    fun resolveForDate(plannerRaw: JSONObject?, iso: String): PlannerSnapshot {
+        if (plannerRaw == null) {
+            return PlannerSnapshot(date = iso, total = 0, completed = 0, tasks = emptyList(), notePreview = null)
+        }
+        val targetDate = try { LocalDate.parse(iso) } catch (_: Exception) {
+            return PlannerSnapshot(date = iso, total = 0, completed = 0, tasks = emptyList(), notePreview = null)
+        }
+        val dayObj = plannerRaw.optJSONObject(iso)
+        val repDone = dayObj?.optJSONObject("repeatDone")
+        val repSkip = dayObj?.optJSONObject("repeatSkip")
+        val repOv = dayObj?.optJSONObject("repeatOverrides")
+
+        val directIds = HashSet<String>()
+        val items = ArrayList<PlannerTask>()
+
+        val directArr = dayObj?.optJSONArray("tasks")
+        if (directArr != null) {
+            for (i in 0 until directArr.length()) {
+                val raw = directArr.optJSONObject(i) ?: continue
+                val id = raw.optString("id", "")
+                if (id.isNotEmpty()) directIds.add(id)
+                if (id.isNotEmpty() && repSkip?.optBoolean(id, false) == true) continue
+                val ov = if (id.isNotEmpty()) repOv?.optJSONObject(id) else null
+                val kind = (ov?.optString("kind", "")?.ifBlank { null }
+                    ?: raw.optString("kind", "task").ifBlank { "task" })
+                if (kind != "task") continue
+
+                val repeat = raw.optString("repeat", "none").ifBlank { "none" }
+                val rawTime = ov?.optString("time", "")?.ifBlank { null }
+                    ?: ov?.optString("startHour", "")?.ifBlank { null }
+                    ?: raw.optString("time", "").ifBlank { null }
+                    ?: raw.optString("startHour", "")
+                val title = (ov?.optString("title", "")?.ifBlank { null }
+                    ?: raw.optString("title", "")).trim().ifBlank { "Tugasan" }
+                val cat = (ov?.optString("category", "")?.ifBlank { null }
+                    ?: raw.optString("category", "personal")).let {
+                    if (it in setOf("work", "personal", "ibadah")) it else "personal"
+                }
+                val pri = (ov?.optString("priority", "")?.ifBlank { null }
+                    ?: raw.optString("priority", "medium")).let {
+                    if (it in setOf("high", "medium", "low")) it else "medium"
+                }
+                val done = if (isRepeating(repeat)) {
+                    repDone?.optBoolean(id, false) == true
+                } else {
+                    raw.optBoolean("done", false)
+                }
+                items.add(
+                    PlannerTask(
+                        id = id,
+                        title = title,
+                        category = cat,
+                        priority = pri,
+                        done = done,
+                        time = normalizeTime(rawTime),
+                        createdAt = raw.optLong("createdAt", 0L),
+                        originIso = iso,
+                        isRepeatInstance = false,
+                        repeat = repeat
+                    )
+                )
+            }
+        }
+
+        val keys = plannerRaw.keys()
+        while (keys.hasNext()) {
+            val origIso = keys.next()
+            if (origIso >= iso || !ISO_RE.matches(origIso)) continue
+            val origDate = try { LocalDate.parse(origIso) } catch (_: Exception) { continue }
+            val origDay = plannerRaw.optJSONObject(origIso) ?: continue
+            val origArr = origDay.optJSONArray("tasks") ?: continue
+            for (i in 0 until origArr.length()) {
+                val raw = origArr.optJSONObject(i) ?: continue
+                val id = raw.optString("id", "")
+                if (id.isNotEmpty() && (directIds.contains(id) || repSkip?.optBoolean(id, false) == true)) continue
+                val repeat = raw.optString("repeat", "none").ifBlank { "none" }
+                val hit = when (repeat) {
+                    "daily" -> true
+                    "weekly" -> origDate.dayOfWeek == targetDate.dayOfWeek
+                    "monthly" -> matchesMonthly(origDate, targetDate)
+                    "yearly" -> origDate.monthValue == targetDate.monthValue && origDate.dayOfMonth == targetDate.dayOfMonth
+                    else -> false
+                }
+                if (!hit) continue
+
+                val ov = if (id.isNotEmpty()) repOv?.optJSONObject(id) else null
+                val kind = (ov?.optString("kind", "")?.ifBlank { null }
+                    ?: raw.optString("kind", "task").ifBlank { "task" })
+                if (kind != "task") continue
+
+                val rawTime = ov?.optString("time", "")?.ifBlank { null }
+                    ?: ov?.optString("startHour", "")?.ifBlank { null }
+                    ?: raw.optString("time", "").ifBlank { null }
+                    ?: raw.optString("startHour", "")
+                val title = (ov?.optString("title", "")?.ifBlank { null }
+                    ?: raw.optString("title", "")).trim().ifBlank { "Tugasan" }
+                val cat = (ov?.optString("category", "")?.ifBlank { null }
+                    ?: raw.optString("category", "personal")).let {
+                    if (it in setOf("work", "personal", "ibadah")) it else "personal"
+                }
+                val pri = (ov?.optString("priority", "")?.ifBlank { null }
+                    ?: raw.optString("priority", "medium")).let {
+                    if (it in setOf("high", "medium", "low")) it else "medium"
+                }
+                val done = repDone?.optBoolean(id, false) == true
+                items.add(
+                    PlannerTask(
+                        id = id,
+                        title = title,
+                        category = cat,
+                        priority = pri,
+                        done = done,
+                        time = normalizeTime(rawTime),
+                        createdAt = raw.optLong("createdAt", 0L),
+                        originIso = origIso,
+                        isRepeatInstance = true,
+                        repeat = repeat
+                    )
+                )
+            }
+        }
+
+        val sorted = sortTasks(items)
+        val note = dayObj?.optString("note", "")?.trim()?.take(120)?.ifBlank { null }
+        return PlannerSnapshot(
+            date = iso,
+            total = sorted.size,
+            completed = sorted.count { it.done },
+            tasks = sorted,
+            notePreview = note
+        )
+    }
+
+    fun toJson(snap: PlannerSnapshot): JSONObject {
+        val arr = JSONArray()
+        snap.tasks.forEach { tk ->
+            arr.put(
+                JSONObject()
+                    .put("id", tk.id)
+                    .put("title", tk.title)
+                    .put("time", tk.time)
+                    .put("category", tk.category)
+                    .put("priority", tk.priority)
+                    .put("done", tk.done)
+                    .put("originIso", tk.originIso)
+                    .put("isRepeatInstance", tk.isRepeatInstance)
+                    .put("repeat", tk.repeat)
+                    .put("createdAt", tk.createdAt)
+            )
+        }
+        return JSONObject()
+            .put("date", snap.date)
+            .put("total", snap.total)
+            .put("completed", snap.completed)
+            .put("tasks", arr)
+            .apply {
+                if (!snap.notePreview.isNullOrBlank()) put("notePreview", snap.notePreview)
+            }
+    }
+}
+
+object PendingPlannerToggleStore {
+    private const val KEY_PENDING_TOGGLES = "pending_planner_toggles"
+
+    @Synchronized
+    fun enqueue(
+        context: Context,
+        iso: String,
+        taskId: String,
+        originIso: String,
+        isRepeatInstance: Boolean,
+        nextDone: Boolean
+    ) {
+        val prefs = context.applicationContext
+            .getSharedPreferences(WidgetAppearanceStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_PENDING_TOGGLES, null)
+        val arr = try { if (raw.isNullOrBlank()) JSONArray() else JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        arr.put(
+            JSONObject()
+                .put("iso", iso)
+                .put("id", taskId)
+                .put("originIso", originIso)
+                .put("isRepeatInstance", isRepeatInstance)
+                .put("nextDone", nextDone)
+                .put("ts", System.currentTimeMillis())
+        )
+        prefs.edit().putString(KEY_PENDING_TOGGLES, arr.toString()).commit()
+    }
+
+    @Synchronized
+    fun consumeAll(context: Context): JSONArray {
+        val prefs = context.applicationContext
+            .getSharedPreferences(WidgetAppearanceStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_PENDING_TOGGLES, null)
+        prefs.edit().remove(KEY_PENDING_TOGGLES).commit()
+        return try { if (raw.isNullOrBlank()) JSONArray() else JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    }
+}
+
 private val Context.dataStore by preferencesDataStore(name = "kalendar_widget")
 
 /** Shared widget storage. The web localStorage is never read by widgets. */
 object WidgetRepository {
     private val KEY = stringPreferencesKey("widget_json")
+    private val mutex = Mutex()
 
     suspend fun write(context: Context, json: String) {
-        context.dataStore.edit { it[KEY] = json }
+        mutex.withLock {
+            context.dataStore.edit { it[KEY] = json }
+        }
     }
 
     suspend fun readRaw(context: Context): String? =
@@ -175,6 +457,62 @@ object WidgetRepository {
 
     suspend fun read(context: Context): Snapshot? =
         readRaw(context)?.let { parseSnapshot(it) }
+
+    suspend fun togglePlannerTask(
+        context: Context,
+        iso: String,
+        taskId: String,
+        originIso: String,
+        isRepeatInstance: Boolean,
+        nextDone: Boolean
+    ): Boolean = mutex.withLock {
+        val rawJson = context.dataStore.data.first()[KEY] ?: return@withLock false
+        val root = try { JSONObject(rawJson) } catch (_: Exception) { return@withLock false }
+        val pRaw = root.optJSONObject("plannerRaw") ?: JSONObject().also { root.put("plannerRaw", it) }
+        val dayObj = pRaw.optJSONObject(iso) ?: JSONObject().also { pRaw.put(iso, it) }
+
+        val srcIso = originIso.ifBlank { iso }
+        val srcDay = pRaw.optJSONObject(srcIso)
+        val srcArr = srcDay?.optJSONArray("tasks")
+        var taskRepeat = "none"
+        if (srcArr != null) {
+            for (i in 0 until srcArr.length()) {
+                val tk = srcArr.optJSONObject(i) ?: continue
+                if (tk.optString("id") == taskId) {
+                    taskRepeat = tk.optString("repeat", "none")
+                    break
+                }
+            }
+        }
+        val repeating = isRepeatInstance || taskRepeat in setOf("daily", "weekly", "monthly", "yearly")
+        if (repeating) {
+            val repDone = dayObj.optJSONObject("repeatDone") ?: JSONObject().also { dayObj.put("repeatDone", it) }
+            repDone.put(taskId, nextDone)
+        } else {
+            val arr = dayObj.optJSONArray("tasks")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val tk = arr.optJSONObject(i) ?: continue
+                    if (tk.optString("id") == taskId) {
+                        tk.put("done", nextDone)
+                        break
+                    }
+                }
+            }
+        }
+
+        val recomputed = PlannerEngine.resolveForDate(pRaw, iso)
+        val oldPreview = root.optJSONObject("planner")?.optString("notePreview", "")?.ifBlank { null }
+        val finalSnap = if (recomputed.notePreview == null && oldPreview != null) {
+            recomputed.copy(notePreview = oldPreview)
+        } else {
+            recomputed
+        }
+        root.put("planner", PlannerEngine.toJson(finalSnap))
+        context.dataStore.edit { it[KEY] = root.toString() }
+        PendingPlannerToggleStore.enqueue(context, iso, taskId, srcIso, isRepeatInstance, nextDone)
+        true
+    }
 }
 
 /**

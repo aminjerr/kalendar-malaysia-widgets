@@ -33,6 +33,7 @@ class MainActivity : BridgeActivity() {
 
         PrayerNotificationScheduler.ensureChannel(this)
         WidgetRefreshManager.schedule(this)
+        WidgetRefreshManager.scheduleMidnightRefresh(this)
         CoroutineScope(Dispatchers.IO).launch {
             WidgetRefreshManager.updateAll(this@MainActivity)
             PrayerNotificationScheduler.reschedule(this@MainActivity)
@@ -42,6 +43,11 @@ class MainActivity : BridgeActivity() {
         if (!handledSettings && AzanSettingsStore.shouldLaunchOnboarding(this)) {
             startActivity(Intent(this, AzanOnboardingActivity::class.java))
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        WidgetRefreshManager.scheduleMidnightRefresh(this)
     }
 
     private fun applySystemBarsInts(statusColor: Int, navColor: Int, isDarkBg: Boolean) {
@@ -99,6 +105,11 @@ class MainActivity : BridgeActivity() {
             val (statusColor, navColor) = AppThemeStore.resolveBarColors(this@MainActivity)
             val isDarkBg = AppThemeStore.resolveIsDark(this@MainActivity)
             runOnUiThread { applySystemBarsInts(statusColor, navColor, isDarkBg) }
+            if (GlassModeStore.read(this@MainActivity) == GlassModeStore.MODE_AUTO) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    WidgetRefreshManager.updateAll(this@MainActivity)
+                }
+            }
         }
 
         @JavascriptInterface

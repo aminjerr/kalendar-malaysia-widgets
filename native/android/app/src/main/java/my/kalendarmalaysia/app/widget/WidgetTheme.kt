@@ -561,6 +561,55 @@ object WidgetThemeResolver {
         )
     }
 
+    /**
+     * Planner-specific resolved theme:
+     * - Follows user's light/dark preference (AppThemeStore when GlassMode is Auto, or explicit GlassMode)
+     * - Enforces high-opacity (~90%) backdrop & subtle border for crisp legibility over bright/busy wallpapers
+     */
+    fun resolveForPlanner(context: Context): ResolvedWidgetTheme {
+        val mode = WidgetAppearanceStore.readMode(context)
+        val appIsDark = AppThemeStore.resolveIsDark(context)
+        val customBgHex = WidgetAppearanceStore.readBgColorHex(context)
+        val customBgInt = WidgetAppearanceStore.parseColorOrNull(customBgHex)
+
+        val bgBaseInt = when (mode) {
+            WidgetAppearanceStore.MODE_LIGHT -> AndroidColor.parseColor("#F7F9FC")
+            WidgetAppearanceStore.MODE_DARK -> AndroidColor.parseColor("#0D1528")
+            WidgetAppearanceStore.MODE_CUSTOM ->
+                customBgInt ?: AndroidColor.parseColor(if (appIsDark) "#0D1528" else "#F7F9FC")
+            else -> AndroidColor.parseColor(if (appIsDark) "#0D1528" else "#F7F9FC")
+        }
+
+        val isDarkBg = relativeLuminance(bgBaseInt) < 0.45
+        val storedAlpha = WidgetAppearanceStore.readBgAlpha(context)
+        val alphaPercent = if (isDarkBg) storedAlpha.coerceIn(88, 94) else storedAlpha.coerceIn(90, 96)
+        val bgAlphaByte = ((alphaPercent / 100f) * 255f).toInt().coerceIn(0, 255)
+        val bgWithAlpha = withAlpha(bgBaseInt, bgAlphaByte)
+
+        val primaryText = if (isDarkBg) AndroidColor.WHITE else AndroidColor.parseColor("#0F172A")
+        val mutedText = if (isDarkBg) AndroidColor.parseColor("#CBD5E1") else AndroidColor.parseColor("#475569")
+        val borderColor = if (isDarkBg) withAlpha(AndroidColor.WHITE, 56) else withAlpha(AndroidColor.parseColor("#0F172A"), 42)
+        val sheenTop = if (isDarkBg) withAlpha(AndroidColor.WHITE, 20) else withAlpha(AndroidColor.WHITE, 75)
+        val accentRawInt = AndroidColor.parseColor(if (isDarkBg) "#34D399" else "#059669")
+
+        return ResolvedWidgetTheme(
+            mode = mode,
+            isDarkBackground = isDarkBg,
+            bgBaseColorInt = bgBaseInt,
+            bgAlphaPercent = alphaPercent,
+            bgWithAlphaInt = bgWithAlpha,
+            borderColorInt = borderColor,
+            sheenTopColorInt = sheenTop,
+            primaryTextInt = primaryText,
+            mutedTextInt = mutedText,
+            accentRawInt = accentRawInt,
+            accentTextInt = accentRawInt,
+            pillBgInt = withAlpha(accentRawInt, 42),
+            todayBgInt = accentRawInt,
+            todayTextInt = AndroidColor.WHITE
+        )
+    }
+
     fun relativeLuminance(colorInt: Int): Double {
         fun linear(channel: Int): Double {
             val s = channel / 255.0
@@ -698,6 +747,92 @@ object WidgetThemeDrawables {
                 color = borderColorInt
             }
             canvas.drawRoundRect(rect, radiusPx, radiusPx, strokePaint)
+        }
+        return bmp
+    }
+
+    /** Crisp Planner card bitmap with high-opacity surface, subtle sheen, and hairline border. */
+    fun renderPlannerCardBitmap(
+        theme: ResolvedWidgetTheme,
+        widthDp: Float,
+        heightDp: Float,
+        radiusDp: Float
+    ): Bitmap = renderCardBitmap(theme, widthDp, heightDp, radiusDp)
+
+    /** Crisp anti-aliased checkbox circle (green fill + white check when done, clear ring when pending). */
+    fun renderTickCircleBitmap(done: Boolean, isDarkBg: Boolean): Bitmap {
+        val size = 48
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val cx = size / 2f
+        val cy = size / 2f
+        if (done) {
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = AndroidColor.parseColor(if (isDarkBg) "#10B981" else "#059669")
+            }
+            canvas.drawCircle(cx, cy, size * 0.43f, fill)
+            val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 5.2f
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+                color = AndroidColor.WHITE
+            }
+            canvas.drawLine(size * 0.28f, size * 0.52f, size * 0.43f, size * 0.67f, tick)
+            canvas.drawLine(size * 0.43f, size * 0.67f, size * 0.72f, size * 0.34f, tick)
+        } else {
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 4.2f
+                color = if (isDarkBg) {
+                    WidgetThemeResolver.withAlpha(AndroidColor.WHITE, 210)
+                } else {
+                    AndroidColor.parseColor("#475569")
+                }
+            }
+            canvas.drawCircle(cx, cy, size * 0.39f, ring)
+        }
+        return bmp
+    }
+
+    /** Crisp anti-aliased solid circular dot for category or high-priority markers. */
+    fun renderDotBitmap(colorInt: Int): Bitmap {
+        val size = 24
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = colorInt
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size * 0.42f, paint)
+        return bmp
+    }
+
+    /** Crisp horizontal rounded green progress bar bitmap scaled accurately to [fraction]. */
+    fun renderProgressBarBitmap(fraction: Float, isDarkBg: Boolean): Bitmap {
+        val w = 360
+        val h = 14
+        val r = h / 2f
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = if (isDarkBg) {
+                WidgetThemeResolver.withAlpha(AndroidColor.WHITE, 42)
+            } else {
+                WidgetThemeResolver.withAlpha(AndroidColor.parseColor("#0F172A"), 30)
+            }
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, trackPaint)
+        val clamped = fraction.coerceIn(0f, 1f)
+        if (clamped > 0f) {
+            val fillW = max(h.toFloat(), w * clamped)
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = AndroidColor.parseColor(if (isDarkBg) "#10B981" else "#059669")
+            }
+            canvas.drawRoundRect(RectF(0f, 0f, fillW, h.toFloat()), r, r, fillPaint)
         }
         return bmp
     }

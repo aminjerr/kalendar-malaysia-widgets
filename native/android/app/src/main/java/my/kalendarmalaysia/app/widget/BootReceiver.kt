@@ -18,11 +18,14 @@ class BootReceiver : BroadcastReceiver() {
                 Intent.ACTION_BOOT_COMPLETED,
                 Intent.ACTION_MY_PACKAGE_REPLACED,
                 Intent.ACTION_TIMEZONE_CHANGED,
-                Intent.ACTION_TIME_CHANGED
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_DATE_CHANGED,
+                WidgetRefreshManager.ACTION_MIDNIGHT_REFRESH
             )
         ) return
 
         WidgetRefreshManager.schedule(context)
+        WidgetRefreshManager.scheduleMidnightRefresh(context)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
