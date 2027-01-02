@@ -289,7 +289,7 @@ jobs:
           gh release create "$TAG" "$APK_FILE" \
             --target "$GITHUB_SHA" \
             --title "Kalendar Malaysia ${TAG}" \
-            --notes $'APK Kalendar Malaysia dengan widget Planner, solat dan kalendar.\nMuat turun Kalendar-Malaysia.apk dan install atas version lama.'
+            --notes $'APK Kalendar Malaysia dengan widget Planner, solat dan kalendar.\nMuat turun Kalendar-Malaysia.apk.\nPenting: Jika sudah ada version lama, uninstall version lama dahulu sebelum install versi ini. Data Planner dalam app lama mungkin hilang.'
 
           {
             echo "## GitHub Release Berjaya"
