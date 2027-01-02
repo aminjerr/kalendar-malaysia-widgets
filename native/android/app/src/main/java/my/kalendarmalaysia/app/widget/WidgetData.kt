@@ -74,7 +74,9 @@ data class Snapshot(
     val schoolBreaks: List<SchoolItem>,
     val prayerUpdatedAt: String?, val prayerSource: String,
     val lastUpdatedAt: String?,
-    val planner: PlannerSnapshot? = null
+    val planner: PlannerSnapshot? = null,
+    val snapshotVersion: Long = 0L,
+    val updatedAtMs: Long = 0L
 ) {
     val en get() = language == "en"
     fun weekday() = if (en) weekdayEn else weekdayMs
@@ -201,7 +203,9 @@ fun parseSnapshot(json: String): Snapshot? = try {
                     tasks = sorted,
                     notePreview = p.strOrNull("notePreview")
                 )
-            }
+            },
+            snapshotVersion = o.optLong("snapshotVersion", 0L),
+            updatedAtMs = o.optLong("updatedAt", 0L)
         )
     }
 } catch (e: Exception) { null }
@@ -439,35 +443,188 @@ object PendingPlannerToggleStore {
     }
 }
 
-private val Context.dataStore by preferencesDataStore(name = "kalendar_widget")
+data class PlannerWidgetState(
+    val language: String,
+    val planner: PlannerSnapshot,
+    val snapshotVersion: Long,
+    val updatedAtMs: Long
+)
 
-/** Shared widget storage. The web localStorage is never read by widgets. */
-object WidgetRepository {
-    private val KEY = stringPreferencesKey("widget_json")
-    private val mutex = Mutex()
+/**
+ * Fast, synchronous, process-safe storage for the compact Planner widget snapshot.
+ * Uses SharedPreferences.commit() so the latest snapshot is guaranteed persisted
+ * before AppWidgetManager.updateAppWidget() runs. Never keeps a static/singleton
+ * snapshot cache in memory; every read fetches fresh state.
+ * Monotonic snapshotVersion + updatedAtMs guard prevents older snapshots from
+ * overwriting newer ones during races.
+ */
+object PlannerSnapshotStore {
+    const val PREFS_NAME = "kalendar_planner_snapshot_prefs"
+    private const val KEY_JSON = "planner_snapshot_json"
+    private const val KEY_VERSION = "planner_snapshot_version"
+    private const val KEY_UPDATED_AT = "planner_snapshot_updated_at"
+    private const val KEY_LANG = "planner_language"
 
-    suspend fun write(context: Context, json: String) {
-        mutex.withLock {
-            context.dataStore.edit { it[KEY] = json }
-        }
+    private fun prefs(context: Context) = context.applicationContext
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    internal fun parseVersion(o: JSONObject): Long {
+        val v = o.optLong("snapshotVersion", 0L)
+        if (v > 0L) return v
+        return parseUpdatedAtMs(o)
     }
 
-    suspend fun readRaw(context: Context): String? =
-        context.dataStore.data.first()[KEY]
+    internal fun parseUpdatedAtMs(o: JSONObject): Long {
+        val rawNum = o.opt("updatedAt")
+        if (rawNum is Number) {
+            val l = rawNum.toLong()
+            if (l > 0L) return l
+        }
+        val rawStr = (rawNum as? String)?.ifBlank { null }
+            ?: o.optString("generatedAt", "").ifBlank { null }
+            ?: o.optJSONObject("status")?.optString("lastUpdatedAt", "")?.ifBlank { null }
+        if (!rawStr.isNullOrBlank()) {
+            try {
+                return java.time.Instant.parse(rawStr).toEpochMilli()
+            } catch (_: Exception) {
+                rawStr.toLongOrNull()?.let { if (it > 0L) return it }
+            }
+        }
+        return 0L
+    }
 
-    suspend fun read(context: Context): Snapshot? =
-        readRaw(context)?.let { parseSnapshot(it) }
+    private fun extractCompactPlannerJson(root: JSONObject, version: Long, updatedAtMs: Long): String {
+        val compact = JSONObject()
+        compact.put("schemaVersion", 1)
+        compact.put("snapshotVersion", version)
+        compact.put("updatedAt", updatedAtMs)
+        compact.put("timezone", "Asia/Kuala_Lumpur")
+        compact.put("language", root.optString("language", "ms").ifBlank { "ms" })
+        val gen = root.optString("generatedAt", "").ifBlank {
+            java.time.Instant.ofEpochMilli(updatedAtMs.coerceAtLeast(System.currentTimeMillis())).toString()
+        }
+        compact.put("generatedAt", gen)
+        root.optJSONObject("planner")?.let { compact.put("planner", it) }
+        root.optJSONObject("plannerRaw")?.let { compact.put("plannerRaw", it) }
+        return compact.toString()
+    }
 
-    suspend fun togglePlannerTask(
+    @Synchronized
+    fun readVersion(context: Context): Long =
+        prefs(context).getLong(KEY_VERSION, 0L)
+
+    @Synchronized
+    fun readUpdatedAtMs(context: Context): Long =
+        prefs(context).getLong(KEY_UPDATED_AT, 0L)
+
+    @Synchronized
+    fun readRaw(context: Context): String? =
+        prefs(context).getString(KEY_JSON, null)
+
+    /**
+     * Atomically commits the compact Planner snapshot if and only if it is not older
+     * than the currently stored snapshot. Returns true when written, false if ignored as stale.
+     */
+    @Synchronized
+    fun writeIfNewer(context: Context, json: String): Boolean {
+        val root = try { JSONObject(json) } catch (_: Exception) { return false }
+        if (root.optInt("schemaVersion", 1) != 1) return false
+        val p = prefs(context)
+        val curVersion = p.getLong(KEY_VERSION, 0L)
+        val curUpdatedAt = p.getLong(KEY_UPDATED_AT, 0L)
+
+        var incomingVersion = parseVersion(root)
+        var incomingUpdatedAt = parseUpdatedAtMs(root)
+        if (incomingUpdatedAt <= 0L) incomingUpdatedAt = System.currentTimeMillis()
+        if (incomingVersion <= 0L) incomingVersion = maxOf(incomingUpdatedAt, curVersion + 1L)
+
+        // Strict race protection: stale snapshot must NEVER overwrite a newer snapshot.
+        if (curVersion > 0L && incomingVersion < curVersion) {
+            return false
+        }
+        if (curVersion > 0L && incomingVersion == curVersion && incomingUpdatedAt < curUpdatedAt) {
+            return false
+        }
+
+        val lang = root.optString("language", "ms").ifBlank { "ms" }
+        val compact = extractCompactPlannerJson(root, incomingVersion, incomingUpdatedAt)
+        return p.edit()
+            .putString(KEY_JSON, compact)
+            .putLong(KEY_VERSION, incomingVersion)
+            .putLong(KEY_UPDATED_AT, incomingUpdatedAt)
+            .putString(KEY_LANG, lang)
+            .commit()
+    }
+
+    /**
+     * Always reads the latest committed Planner state fresh from SharedPreferences.
+     * Recomputes today's tasks and recurring items for [todayIso] from plannerRaw when
+     * the date rolls over at midnight.
+     */
+    @Synchronized
+    fun readFresh(context: Context, todayIso: String = LocalDate.now(MYT).toString()): PlannerWidgetState? {
+        val p = prefs(context)
+        val raw = p.getString(KEY_JSON, null) ?: return null
+        val root = try { JSONObject(raw) } catch (_: Exception) { return null }
+        val lang = root.optString("language", p.getString(KEY_LANG, "ms") ?: "ms").ifBlank { "ms" }
+        val version = p.getLong(KEY_VERSION, parseVersion(root))
+        val updatedAtMs = p.getLong(KEY_UPDATED_AT, parseUpdatedAtMs(root))
+        val plannerObj = root.optJSONObject("planner")
+        val plannerDate = plannerObj?.optString("date", "").orEmpty()
+
+        val resolved = if (plannerObj != null && plannerDate == todayIso) {
+            val parsedTasks = plannerObj.optJSONArray("tasks")?.objects()?.map { tk ->
+                PlannerTask(
+                    id = tk.str("id"),
+                    title = tk.str("title"),
+                    category = tk.str("category").ifBlank { "personal" },
+                    priority = tk.str("priority").ifBlank { "medium" },
+                    done = tk.optBoolean("done", false),
+                    time = tk.str("time"),
+                    createdAt = tk.optLong("createdAt", 0L),
+                    originIso = tk.str("originIso").ifBlank { todayIso },
+                    isRepeatInstance = tk.optBoolean("isRepeatInstance", false),
+                    repeat = tk.str("repeat").ifBlank { "none" }
+                )
+            } ?: emptyList()
+            val sorted = PlannerEngine.sortTasks(parsedTasks)
+            PlannerSnapshot(
+                date = todayIso,
+                total = sorted.size,
+                completed = sorted.count { it.done },
+                tasks = sorted,
+                notePreview = plannerObj.strOrNull("notePreview")
+            )
+        } else {
+            val pRaw = root.optJSONObject("plannerRaw")
+            PlannerEngine.resolveForDate(pRaw, todayIso)
+        }
+
+        return PlannerWidgetState(
+            language = lang,
+            planner = resolved,
+            snapshotVersion = version,
+            updatedAtMs = updatedAtMs
+        )
+    }
+
+    /**
+     * Toggles a task directly in the committed Planner snapshot with a strictly
+     * higher monotonic version. Returns the updated compact JSON string or null on failure.
+     */
+    @Synchronized
+    fun toggleTaskAndCommit(
         context: Context,
         iso: String,
         taskId: String,
         originIso: String,
         isRepeatInstance: Boolean,
-        nextDone: Boolean
-    ): Boolean = mutex.withLock {
-        val rawJson = context.dataStore.data.first()[KEY] ?: return@withLock false
-        val root = try { JSONObject(rawJson) } catch (_: Exception) { return@withLock false }
+        nextDone: Boolean,
+        fallbackRawJson: String? = null
+    ): String? {
+        val p = prefs(context)
+        val rawJson = p.getString(KEY_JSON, null) ?: fallbackRawJson ?: return null
+        val root = try { JSONObject(rawJson) } catch (_: Exception) { return null }
         val pRaw = root.optJSONObject("plannerRaw") ?: JSONObject().also { root.put("plannerRaw", it) }
         val dayObj = pRaw.optJSONObject(iso) ?: JSONObject().also { pRaw.put(iso, it) }
 
@@ -508,10 +665,165 @@ object WidgetRepository {
         } else {
             recomputed
         }
+
+        val curVersion = p.getLong(KEY_VERSION, parseVersion(root))
+        val nowMs = System.currentTimeMillis()
+        val nextVersion = maxOf(nowMs, curVersion + 1L)
+        val lang = root.optString("language", p.getString(KEY_LANG, "ms") ?: "ms").ifBlank { "ms" }
         root.put("planner", PlannerEngine.toJson(finalSnap))
-        context.dataStore.edit { it[KEY] = root.toString() }
+        val compact = extractCompactPlannerJson(root, nextVersion, nowMs)
+
+        val ok = p.edit()
+            .putString(KEY_JSON, compact)
+            .putLong(KEY_VERSION, nextVersion)
+            .putLong(KEY_UPDATED_AT, nowMs)
+            .putString(KEY_LANG, lang)
+            .commit()
+        if (!ok) return null
         PendingPlannerToggleStore.enqueue(context, iso, taskId, srcIso, isRepeatInstance, nextDone)
+        return compact
+    }
+}
+
+private val Context.dataStore by preferencesDataStore(name = "kalendar_widget")
+
+/** Shared widget storage. The web localStorage is never read by widgets. */
+object WidgetRepository {
+    private val KEY = stringPreferencesKey("widget_json")
+    private val mutex = Mutex()
+
+    suspend fun write(context: Context, json: String): Boolean {
+        return mutex.withLock {
+            val incoming = try { JSONObject(json) } catch (_: Exception) { return@withLock false }
+            val incomingVer = PlannerSnapshotStore.parseVersion(incoming)
+            val incomingUpd = PlannerSnapshotStore.parseUpdatedAtMs(incoming)
+
+            val existingRaw = context.dataStore.data.first()[KEY]
+            val existing = existingRaw?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+            val existingVer = existing?.let { PlannerSnapshotStore.parseVersion(it) } ?: 0L
+            val existingUpd = existing?.let { PlannerSnapshotStore.parseUpdatedAtMs(it) } ?: 0L
+
+            // Never let a strictly older snapshot overwrite a newer one in DataStore.
+            if (existing != null && incomingVer > 0L && existingVer > 0L && incomingVer < existingVer) {
+                return@withLock false
+            }
+            if (existing != null && incomingVer > 0L && incomingVer == existingVer && incomingUpd < existingUpd) {
+                return@withLock false
+            }
+
+            // Preserve any strictly newer Planner state committed in PlannerSnapshotStore.
+            val plannerStoreVer = PlannerSnapshotStore.readVersion(context)
+            if (plannerStoreVer > incomingVer) {
+                val latestPlannerRaw = PlannerSnapshotStore.readRaw(context)
+                val latestPlannerObj = latestPlannerRaw?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+                if (latestPlannerObj != null) {
+                    latestPlannerObj.optJSONObject("planner")?.let { incoming.put("planner", it) }
+                    latestPlannerObj.optJSONObject("plannerRaw")?.let { incoming.put("plannerRaw", it) }
+                    incoming.put("snapshotVersion", plannerStoreVer)
+                    incoming.put("updatedAt", maxOf(incomingUpd, PlannerSnapshotStore.readUpdatedAtMs(context)))
+                }
+            }
+
+            val finalJson = incoming.toString()
+            context.dataStore.edit { it[KEY] = finalJson }
+            if (incoming.has("planner") || incoming.has("plannerRaw")) {
+                PlannerSnapshotStore.writeIfNewer(context, finalJson)
+            }
+            true
+        }
+    }
+
+    /**
+     * Merges a compact Planner snapshot into DataStore without losing calendar/prayer/location
+     * data and without allowing an older snapshot version to overwrite a newer one.
+     */
+    suspend fun mergePlannerOnly(context: Context, plannerJson: String): Boolean = mutex.withLock {
+        val incoming = try { JSONObject(plannerJson) } catch (_: Exception) { return@withLock false }
+        val incomingVer = PlannerSnapshotStore.parseVersion(incoming)
+        val incomingUpd = PlannerSnapshotStore.parseUpdatedAtMs(incoming)
+
+        val existingRaw = context.dataStore.data.first()[KEY] ?: return@withLock false
+        val root = try { JSONObject(existingRaw) } catch (_: Exception) { return@withLock false }
+        val existingVer = PlannerSnapshotStore.parseVersion(root)
+        val existingUpd = PlannerSnapshotStore.parseUpdatedAtMs(root)
+
+        if (incomingVer > 0L && existingVer > 0L && incomingVer < existingVer) return@withLock false
+        if (incomingVer > 0L && incomingVer == existingVer && incomingUpd < existingUpd) return@withLock false
+
+        incoming.optJSONObject("planner")?.let { root.put("planner", it) }
+        incoming.optJSONObject("plannerRaw")?.let { root.put("plannerRaw", it) }
+        if (incoming.has("language")) root.put("language", incoming.optString("language", "ms"))
+        root.put("snapshotVersion", incomingVer)
+        root.put("updatedAt", incomingUpd)
+        context.dataStore.edit { it[KEY] = root.toString() }
         true
+    }
+
+    /**
+     * Safely merges refreshed JAKIM prayer data into the LATEST stored snapshot while
+     * preserving the newest Planner tasks/ticks/version.
+     */
+    suspend fun mergePrayerUpdate(
+        context: Context,
+        stateCode: String,
+        stateName: String,
+        zoneCode: String,
+        zoneName: String,
+        schoolGroup: String,
+        days: JSONArray,
+        prayerUpdatedAt: String
+    ): Boolean = mutex.withLock {
+        val raw = context.dataStore.data.first()[KEY] ?: return@withLock false
+        val merged = try { JSONObject(raw) } catch (_: Exception) { return@withLock false }
+        val loc = merged.optJSONObject("location") ?: JSONObject().also { merged.put("location", it) }
+        loc.put("stateCode", stateCode)
+        loc.put("stateName", stateName)
+        loc.put("zoneCode", zoneCode)
+        loc.put("zoneName", zoneName)
+        loc.put("schoolGroup", schoolGroup)
+        merged.put("prayerDays", days)
+        val status = merged.optJSONObject("status") ?: JSONObject().also { merged.put("status", it) }
+        status.put("prayerUpdatedAt", prayerUpdatedAt)
+        status.put("prayerSource", "live")
+        status.put("prayerZone", zoneCode)
+
+        // Preserve any newer Planner state committed while network request was in flight.
+        val plannerStoreVer = PlannerSnapshotStore.readVersion(context)
+        val mergedVer = PlannerSnapshotStore.parseVersion(merged)
+        if (plannerStoreVer > mergedVer) {
+            val latestPlannerRaw = PlannerSnapshotStore.readRaw(context)
+            val latestPlannerObj = latestPlannerRaw?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+            if (latestPlannerObj != null) {
+                latestPlannerObj.optJSONObject("planner")?.let { merged.put("planner", it) }
+                latestPlannerObj.optJSONObject("plannerRaw")?.let { merged.put("plannerRaw", it) }
+                merged.put("snapshotVersion", plannerStoreVer)
+                merged.put("updatedAt", maxOf(PlannerSnapshotStore.parseUpdatedAtMs(merged), PlannerSnapshotStore.readUpdatedAtMs(context)))
+            }
+        }
+        context.dataStore.edit { it[KEY] = merged.toString() }
+        true
+    }
+
+    suspend fun readRaw(context: Context): String? =
+        context.dataStore.data.first()[KEY]
+
+    suspend fun read(context: Context): Snapshot? =
+        readRaw(context)?.let { parseSnapshot(it) }
+
+    suspend fun togglePlannerTask(
+        context: Context,
+        iso: String,
+        taskId: String,
+        originIso: String,
+        isRepeatInstance: Boolean,
+        nextDone: Boolean
+    ): Boolean {
+        val fallbackRaw = readRaw(context)
+        val updatedCompact = PlannerSnapshotStore.toggleTaskAndCommit(
+            context, iso, taskId, originIso, isRepeatInstance, nextDone, fallbackRaw
+        ) ?: return false
+        mergePlannerOnly(context, updatedCompact)
+        return true
     }
 }
 

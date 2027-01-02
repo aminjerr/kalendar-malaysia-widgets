@@ -39,6 +39,7 @@
             android:exported="true" android:label="@string/widget_planner_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="my.kalendarmalaysia.app.ACTION_PLANNER_TOGGLE_TASK" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/widget_planner_info" />

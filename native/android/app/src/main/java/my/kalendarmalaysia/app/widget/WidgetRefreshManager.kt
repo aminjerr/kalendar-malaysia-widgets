@@ -39,14 +39,18 @@ object WidgetRefreshManager {
         PlannerWidgetReceiver::class.java
     )
 
+    fun updatePlannerOnly(context: Context) {
+        PlannerWidgetRenderer.updateAll(context.applicationContext)
+    }
+
     suspend fun updateAll(context: Context) {
         val appCtx = context.applicationContext
-        PlannerWidget().updateAll(appCtx)
+        // Update Planner directly via AppWidgetManager.updateAppWidget first (zero WorkManager lag).
+        PlannerWidgetRenderer.updateAll(appCtx)
         DailyWidget().updateAll(appCtx)
         PrayerWidget().updateAll(appCtx)
         MonthWidget().updateAll(appCtx)
         HolidayWidget().updateAll(appCtx)
-        broadcastAppWidgetUpdate(appCtx)
     }
 
     /** Explicitly notify every installed appWidgetId across all widget providers. */
@@ -176,21 +180,18 @@ class PrayerRefreshWorker(
             }
             if (days.length() == 0) return Result.retry()
 
-            val merged = JSONObject(raw)
             val zoneInfo = WidgetLocationStore.zoneByCode(zone)
-            val loc = merged.optJSONObject("location") ?: JSONObject().also { merged.put("location", it) }
-            loc.put("stateCode", storedState.code)
-            loc.put("stateName", storedState.nameMs)
-            loc.put("zoneCode", zoneInfo.code)
-            loc.put("zoneName", zoneInfo.name.split(",")[0].trim())
-            loc.put("schoolGroup", storedState.schoolGroup)
-            merged.put("prayerDays", days)
-            merged.getJSONObject("status").apply {
-                put("prayerUpdatedAt", Instant.now().toString())
-                put("prayerSource", "live")
-                put("prayerZone", zone)
-            }
-            WidgetRepository.write(applicationContext, merged.toString())
+            val updated = WidgetRepository.mergePrayerUpdate(
+                context = applicationContext,
+                stateCode = storedState.code,
+                stateName = storedState.nameMs,
+                zoneCode = zoneInfo.code,
+                zoneName = zoneInfo.name.split(",")[0].trim(),
+                schoolGroup = storedState.schoolGroup,
+                days = days,
+                prayerUpdatedAt = Instant.now().toString()
+            )
+            if (!updated) return Result.success()
             AzanSettingsStore.setLastSyncError(applicationContext, null)
             WidgetRefreshManager.updateAll(applicationContext)
             PrayerNotificationScheduler.reschedule(applicationContext)

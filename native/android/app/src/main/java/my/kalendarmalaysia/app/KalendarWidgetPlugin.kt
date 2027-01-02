@@ -28,11 +28,14 @@ import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
 import my.kalendarmalaysia.app.widget.AppThemeStore
 import my.kalendarmalaysia.app.widget.GlassModeStore
 import my.kalendarmalaysia.app.widget.PendingPlannerToggleStore
+import my.kalendarmalaysia.app.widget.PlannerSnapshotStore
+import my.kalendarmalaysia.app.widget.PlannerWidgetRenderer
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetLocationStore
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
@@ -55,22 +58,82 @@ class KalendarWidgetPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun syncPlannerSnapshot(call: PluginCall) {
+        instanceRef = WeakReference(this)
+        val json = call.getString("json")
+        if (json.isNullOrBlank()) {
+            call.reject("json is required"); return
+        }
+        val appCtx = context.applicationContext
+        try {
+            val written = PlannerSnapshotStore.writeIfNewer(appCtx, json)
+            if (written) {
+                PlannerWidgetRenderer.updateAll(appCtx)
+                syncScope.launch {
+                    WidgetRepository.mergePlannerOnly(appCtx, json)
+                }
+            }
+            call.resolve(
+                JSObject()
+                    .put("ok", true)
+                    .put("written", written)
+                    .put("snapshotVersion", PlannerSnapshotStore.readVersion(appCtx))
+            )
+        } catch (e: Exception) {
+            call.reject("syncPlannerSnapshot failed: ${e.message}")
+        }
+    }
+
+    @PluginMethod
     fun syncData(call: PluginCall) {
         instanceRef = WeakReference(this)
         val json = call.getString("json")
         if (json.isNullOrBlank()) {
             call.reject("json is required"); return
         }
-        CoroutineScope(Dispatchers.IO).launch {
+        val plannerOnly = call.getBoolean("plannerOnly", false) ?: false
+        val appCtx = context.applicationContext
+        if (plannerOnly) {
             try {
-                WidgetRepository.write(context, json)
-                WidgetRefreshManager.updateAll(context)
-                WidgetRefreshManager.schedule(context)
-                WidgetRefreshManager.scheduleMidnightRefresh(context)
-                val scheduledCount = PrayerNotificationScheduler.reschedule(context)
+                val written = PlannerSnapshotStore.writeIfNewer(appCtx, json)
+                if (written) {
+                    PlannerWidgetRenderer.updateAll(appCtx)
+                    syncScope.launch {
+                        WidgetRepository.mergePlannerOnly(appCtx, json)
+                    }
+                }
                 call.resolve(
                     JSObject()
                         .put("ok", true)
+                        .put("written", written)
+                        .put("snapshotVersion", PlannerSnapshotStore.readVersion(appCtx))
+                )
+            } catch (e: Exception) {
+                call.reject("syncData(plannerOnly) failed: ${e.message}")
+            }
+            return
+        }
+
+        // Fast-path commit for Planner snapshot before scheduling full background refresh.
+        val plannerWritten = PlannerSnapshotStore.writeIfNewer(appCtx, json)
+        if (plannerWritten) {
+            PlannerWidgetRenderer.updateAll(appCtx)
+        }
+
+        syncScope.launch {
+            try {
+                val written = WidgetRepository.write(appCtx, json)
+                if (written || !plannerWritten) {
+                    WidgetRefreshManager.updateAll(appCtx)
+                }
+                WidgetRefreshManager.schedule(appCtx)
+                WidgetRefreshManager.scheduleMidnightRefresh(appCtx)
+                val scheduledCount = PrayerNotificationScheduler.reschedule(appCtx)
+                call.resolve(
+                    JSObject()
+                        .put("ok", true)
+                        .put("written", written)
+                        .put("snapshotVersion", PlannerSnapshotStore.readVersion(appCtx))
                         .put("scheduledAlarms", scheduledCount)
                 )
             } catch (e: Exception) {
@@ -543,6 +606,7 @@ class KalendarWidgetPlugin : Plugin() {
     companion object {
         private const val KEY_LOC_PERM_ASKED = "loc_permission_asked"
         private val JSONObject_NIL: Any = org.json.JSONObject.NULL
+        private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
         @Volatile
         private var instanceRef: WeakReference<KalendarWidgetPlugin>? = null

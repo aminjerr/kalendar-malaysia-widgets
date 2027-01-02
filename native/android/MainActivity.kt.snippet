@@ -9,13 +9,17 @@ import androidx.core.view.WindowCompat
 import com.getcapacitor.BridgeActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import my.kalendarmalaysia.app.azan.AzanOnboardingActivity
 import my.kalendarmalaysia.app.azan.AzanSettingsStore
 import my.kalendarmalaysia.app.widget.AppThemeStore
 import my.kalendarmalaysia.app.widget.GlassModeStore
+import my.kalendarmalaysia.app.widget.PlannerSnapshotStore
+import my.kalendarmalaysia.app.widget.PlannerWidgetRenderer
 import my.kalendarmalaysia.app.widget.PrayerNotificationScheduler
 import my.kalendarmalaysia.app.widget.WidgetRefreshManager
+import my.kalendarmalaysia.app.widget.WidgetRepository
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,6 +30,7 @@ class MainActivity : BridgeActivity() {
         bridge?.webView?.addJavascriptInterface(GlassModeJsBridge(), "AndroidGlass")
         bridge?.webView?.addJavascriptInterface(SystemBarsJsBridge(), "AndroidSystemBars")
         bridge?.webView?.addJavascriptInterface(ThemeJsBridge(), "AndroidTheme")
+        bridge?.webView?.addJavascriptInterface(PlannerWidgetJsBridge(), "AndroidPlannerWidget")
 
         // Sync native system bars from saved app theme + style (updated immediately by web theme bridge)
         val (statusBarColor, navBarColor) = AppThemeStore.resolveBarColors(this)
@@ -134,5 +139,33 @@ class MainActivity : BridgeActivity() {
 
         @JavascriptInterface
         fun isGlassDark(): Boolean = GlassModeStore.resolveIsDark(this@MainActivity)
+    }
+
+    /**
+     * Synchronous fast-path for Planner mutations (tick/untick/add/edit/delete).
+     * Runs commit() to SharedPreferences and AppWidgetManager.updateAppWidget() for
+     * ALL Planner widget IDs before returning to JS, guaranteeing instant updates even
+     * if the user immediately presses Home.
+     */
+    inner class PlannerWidgetJsBridge {
+        private val mirrorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+        @JavascriptInterface
+        fun syncPlanner(json: String?): Boolean {
+            if (json.isNullOrBlank()) return false
+            val appCtx = this@MainActivity.applicationContext
+            val written = PlannerSnapshotStore.writeIfNewer(appCtx, json)
+            if (written) {
+                PlannerWidgetRenderer.updateAll(appCtx)
+                mirrorScope.launch {
+                    WidgetRepository.mergePlannerOnly(appCtx, json)
+                }
+            }
+            return written
+        }
+
+        @JavascriptInterface
+        fun getSnapshotVersion(): Long =
+            PlannerSnapshotStore.readVersion(this@MainActivity.applicationContext)
     }
 }

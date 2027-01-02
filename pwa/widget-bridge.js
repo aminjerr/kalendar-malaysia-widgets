@@ -120,6 +120,75 @@
     personalUpcoming.sort(function (a, b) { return a.date.localeCompare(b.date); });
 
     var prayer = prayerSnapshot(today);
+    var pPayload = buildPlannerPayload(today);
+    var stamp = nextSnapshotStamp();
+    return {
+      schemaVersion: 1,
+      snapshotVersion: stamp.version,
+      updatedAt: stamp.updatedAt,
+      generatedAt: stamp.generatedAt,
+      timezone: 'Asia/Kuala_Lumpur',
+      language: S.lang === 'en' ? 'en' : 'ms',
+      theme: ['light','dark','system'].indexOf(S.theme) >= 0 ? S.theme : 'system',
+      location: { stateCode: st[0], stateName: S.lang === 'en' ? st[2] : st[1],
+                  zoneCode: zn[0], zoneName: zn[2], schoolGroup: st[4] },
+      today: {
+        date: today,
+        weekdayMs: DAYS_MS[kmDow(today)], weekdayEn: DAYS_EN[kmDow(today)],
+        hijri: { day: hijri.d, month: hijri.m,
+                 monthNameMs: KM_HIJRI_MONTHS_MS[hijri.m - 1],
+                 monthNameEn: KM_HIJRI_MONTHS_EN[hijri.m - 1],
+                 year: hijri.y,
+                 labelMs: kmHijriLabel(hijri, 'ms'),
+                 labelEn: kmHijriLabel(hijri, 'en') },
+        isPublicHoliday: officialToday.some(function (e) { return e.type === 'federal'; }),
+        isStateHoliday: officialToday.some(function (e) {
+          return ['state','special','replacement'].indexOf(e.type) >= 0; }),
+        isSchoolBreak: officialToday.some(function (e) { return e.type === 'school'; }),
+        events: eventsToday
+      },
+      prayerDays: prayer.days,
+      month: { year: y, month: m + 1, nameMs: MONTHS_MS[m], nameEn: MONTHS_EN[m],
+               days: days },
+      upcomingHolidays: holidays,
+      upcomingSchoolBreaks: school,
+      personalUpcoming: personalUpcoming.slice(0, 5),
+      planner: pPayload.planner,
+      plannerRaw: pPayload.plannerRaw,
+      status: { lastUpdatedAt: stamp.generatedAt, prayerUpdatedAt: prayer.updatedAt,
+                prayerSource: prayer.source, prayerZone: S.zone },
+      notify: {
+        fajr: !!(S.notify && S.notify.fajr),
+        dhuhr: !!(S.notify && S.notify.dhuhr),
+        asr: !!(S.notify && S.notify.asr),
+        maghrib: !!(S.notify && S.notify.maghrib),
+        isha: !!(S.notify && S.notify.isha)
+      }
+    };
+  }
+
+  var lastSnapshotVersion = 0;
+  function nextSnapshotStamp() {
+    var now = Date.now();
+    var stored = 0;
+    try { stored = Number(localStorage.getItem('km_snapshot_version')) || 0; } catch (_) {}
+    var nativeVer = 0;
+    try {
+      if (window.AndroidPlannerWidget && typeof window.AndroidPlannerWidget.getSnapshotVersion === 'function') {
+        nativeVer = Number(window.AndroidPlannerWidget.getSnapshotVersion()) || 0;
+      }
+    } catch (_) {}
+    var next = Math.max(now, lastSnapshotVersion + 1, stored + 1, nativeVer + 1);
+    lastSnapshotVersion = next;
+    try { localStorage.setItem('km_snapshot_version', String(next)); } catch (_) {}
+    return {
+      version: next,
+      updatedAt: now,
+      generatedAt: new Date(now).toISOString()
+    };
+  }
+
+  function buildPlannerPayload(today) {
     var pAll = (typeof store !== 'undefined' ? store.get('planner', {}) : {}) || {};
     var pDayRaw = (pAll && pAll[today]) ? pAll[today] : {};
     var normTime = function (val) {
@@ -195,36 +264,7 @@
         };
       }
     });
-    var generatedAt = new Date().toISOString();
     return {
-      schemaVersion: 1,
-      generatedAt: generatedAt,
-      timezone: 'Asia/Kuala_Lumpur',
-      language: S.lang === 'en' ? 'en' : 'ms',
-      theme: ['light','dark','system'].indexOf(S.theme) >= 0 ? S.theme : 'system',
-      location: { stateCode: st[0], stateName: S.lang === 'en' ? st[2] : st[1],
-                  zoneCode: zn[0], zoneName: zn[2], schoolGroup: st[4] },
-      today: {
-        date: today,
-        weekdayMs: DAYS_MS[kmDow(today)], weekdayEn: DAYS_EN[kmDow(today)],
-        hijri: { day: hijri.d, month: hijri.m,
-                 monthNameMs: KM_HIJRI_MONTHS_MS[hijri.m - 1],
-                 monthNameEn: KM_HIJRI_MONTHS_EN[hijri.m - 1],
-                 year: hijri.y,
-                 labelMs: kmHijriLabel(hijri, 'ms'),
-                 labelEn: kmHijriLabel(hijri, 'en') },
-        isPublicHoliday: officialToday.some(function (e) { return e.type === 'federal'; }),
-        isStateHoliday: officialToday.some(function (e) {
-          return ['state','special','replacement'].indexOf(e.type) >= 0; }),
-        isSchoolBreak: officialToday.some(function (e) { return e.type === 'school'; }),
-        events: eventsToday
-      },
-      prayerDays: prayer.days,
-      month: { year: y, month: m + 1, nameMs: MONTHS_MS[m], nameEn: MONTHS_EN[m],
-               days: days },
-      upcomingHolidays: holidays,
-      upcomingSchoolBreaks: school,
-      personalUpcoming: personalUpcoming.slice(0, 5),
       planner: {
         date: today,
         total: pItems.length,
@@ -245,16 +285,23 @@
         }),
         notePreview: pNote ? pNote.slice(0, 120) : undefined
       },
-      plannerRaw: pRawCompact,
-      status: { lastUpdatedAt: generatedAt, prayerUpdatedAt: prayer.updatedAt,
-                prayerSource: prayer.source, prayerZone: S.zone },
-      notify: {
-        fajr: !!(S.notify && S.notify.fajr),
-        dhuhr: !!(S.notify && S.notify.dhuhr),
-        asr: !!(S.notify && S.notify.asr),
-        maghrib: !!(S.notify && S.notify.maghrib),
-        isha: !!(S.notify && S.notify.isha)
-      }
+      plannerRaw: pRawCompact
+    };
+  }
+
+  function buildPlannerSnapshot() {
+    var today = kmNowMYT().iso;
+    var pPayload = buildPlannerPayload(today);
+    var stamp = nextSnapshotStamp();
+    return {
+      schemaVersion: 1,
+      snapshotVersion: stamp.version,
+      updatedAt: stamp.updatedAt,
+      generatedAt: stamp.generatedAt,
+      timezone: 'Asia/Kuala_Lumpur',
+      language: S.lang === 'en' ? 'en' : 'ms',
+      planner: pPayload.planner,
+      plannerRaw: pPayload.plannerRaw
     };
   }
 
@@ -319,6 +366,30 @@
   }
   var timer = null;
   var applyingWidgetToggles = false;
+  function pushPlannerSnapshotNow() {
+    if (!isNative()) return Promise.resolve(false);
+    try {
+      var json = JSON.stringify(buildPlannerSnapshot());
+      // Fast-path: synchronous native commit() + AppWidgetManager.updateAppWidget()
+      // completes inside the same JS event handler before Home can freeze the app.
+      if (window.AndroidPlannerWidget && typeof window.AndroidPlannerWidget.syncPlanner === 'function') {
+        var ok = !!window.AndroidPlannerWidget.syncPlanner(json);
+        return Promise.resolve(ok);
+      }
+      var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
+      if (plugin && typeof plugin.syncPlannerSnapshot === 'function') {
+        return plugin.syncPlannerSnapshot({ json: json })
+          .then(function () { return true; })
+          .catch(function () { return false; });
+      }
+      if (plugin && typeof plugin.syncData === 'function') {
+        return plugin.syncData({ json: json, plannerOnly: true })
+          .then(function () { return true; })
+          .catch(function () { return false; });
+      }
+      return Promise.resolve(false);
+    } catch (e) { return Promise.resolve(false); }
+  }
   function pushSnapshotNow() {
     try {
       var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KalendarWidget;
@@ -331,8 +402,11 @@
   }
   function sync(reason) {
     if (!isNative()) return Promise.resolve(false);
+    if (reason === 'store:planner' || reason === 'widget_toggle') {
+      return pushPlannerSnapshotNow();
+    }
     clearTimeout(timer);
-    if (reason === 'immediate' || reason === 'store:planner' || reason === 'resume' || reason === 'midnight' || reason === 'widget_toggle') {
+    if (reason === 'immediate' || reason === 'resume' || reason === 'midnight') {
       return pushSnapshotNow();
     }
     return new Promise(function (resolve) {
@@ -396,7 +470,8 @@
       window._kmSyncNativeAppTheme(v.theme, v.style);
     }
     if (k === 'planner') {
-      if (!applyingWidgetToggles) sync('immediate');
+      // Event-driven: immediately push updated Planner snapshot synchronously in the same handler.
+      if (!applyingWidgetToggles) pushPlannerSnapshotNow();
       return;
     }
     if (k === 'settings' || k === 'events' || k.indexOf('prayer_') === 0) {
@@ -947,6 +1022,9 @@
       });
   }
 
-  window.KMWidgetBridge = { buildSnapshot: buildSnapshot, sync: sync,
+  window.KMWidgetBridge = { buildSnapshot: buildSnapshot,
+                            buildPlannerSnapshot: buildPlannerSnapshot,
+                            syncPlannerNow: pushPlannerSnapshotNow,
+                            sync: sync,
                             isNative: isNative, openView: openView };
 })();
